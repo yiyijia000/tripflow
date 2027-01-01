@@ -1,0 +1,2197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>漫旅 TripFlow · 成都·重庆·腾冲·乐山 14日行程规划</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter & Noto Sans SC 字体 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Leaflet 地图 -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans SC', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            nordic: {
+              bg: '#F7F9F8',
+              card: '#FFFFFF',
+              ink: '#1E293B',
+              muted: '#64748B',
+              line: '#E4EAE6',
+              accent: '#2B6C74',
+              accentSoft: '#EAF2F3',
+            },
+          },
+          boxShadow: {
+            soft: '0 4px 20px -2px rgba(30, 41, 59, 0.05), 0 1px 4px -1px rgba(30, 41, 59, 0.03)',
+            cardHover: '0 10px 25px -4px rgba(30, 41, 59, 0.09), 0 2px 6px -1px rgba(30, 41, 59, 0.04)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #f7f9f8;
+      color: #1e293b;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 柔和滚动条 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* 拖拽状态高亮 */
+    .dragging { opacity: 0.45; transform: scale(0.98); }
+    .drag-over-card { border-top: 3px solid #2b6c74 !important; padding-top: 6px; }
+    .drag-over-day {
+      background-color: #e6f4f1 !important;
+      border-color: #2b6c74 !important;
+      color: #1f545b !important;
+      transform: scale(1.04);
+    }
+
+    /* 自定义地图标记 */
+    .custom-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28);
+      transition: transform 0.2s ease;
+    }
+    .custom-marker:hover { transform: scale(1.16); z-index: 1000 !important; }
+    .marker-badge {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 9999px;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #ffffff;
+    }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+      padding: 2px;
+    }
+    .leaflet-popup-content {
+      margin: 12px 14px;
+      font-family: 'Inter', 'Noto Sans SC', sans-serif;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeUp 0.22s ease-out forwards; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+  <!-- 顶部导航栏 -->
+  <header class="bg-white/95 backdrop-blur-md border-b border-nordic-line px-4 sm:px-6 py-3 flex items-center justify-between gap-2 sm:gap-3 shrink-0 z-30">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-2xl bg-nordic-accent text-white flex items-center justify-center shadow-sm shrink-0">
+        <i data-lucide="compass" class="w-5 h-5"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <input
+            id="tripTitleInput"
+            type="text"
+            aria-label="行程标题"
+            class="font-bold text-base sm:text-lg text-nordic-ink bg-transparent border-none outline-none focus:bg-slate-100 rounded-lg px-1 -ml-1 truncate max-w-[160px] sm:max-w-sm"
+          />
+          <span class="hidden md:inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-nordic-accentSoft text-nordic-accent">
+            14天 · 自动保存
+          </span>
+        </div>
+        <p class="text-[11px] sm:text-xs text-nordic-muted truncate">2027/2/8 成都 → 2/11 重庆 → 2/15 腾冲 → 2/20 成都 → 2/21 乐山</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button
+        onclick="openAiDrawer()"
+        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-teal-600 hover:from-violet-700 hover:to-teal-700 text-white text-xs sm:text-sm font-bold shadow-sm transition"
+      >
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>AI 助手</span>
+      </button>
+      <button
+        onclick="openAmapKeyModal()"
+        title="配置高德 Web 服务 API Key"
+        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs sm:text-sm font-semibold transition border border-teal-200/70"
+      >
+        <i data-lucide="key-round" class="w-4 h-4"></i>
+        <span class="hidden md:inline">高德搜索设置</span>
+        <span id="amapStatusDot" class="w-2 h-2 rounded-full bg-amber-400" title="未填Key（使用内置中文库+兜底搜索）"></span>
+      </button>
+      <button
+        onclick="openLogisticsModal()"
+        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-semibold transition"
+      >
+        <i data-lucide="plane" class="w-4 h-4"></i>
+        <span class="hidden sm:inline">住宿与大交通</span>
+      </button>
+      <button
+        onclick="resetDemoData()"
+        title="恢复 14 天默认行程"
+        class="inline-flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-xl border border-nordic-line hover:bg-slate-50 text-slate-600 text-xs sm:text-sm font-medium transition"
+      >
+        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        <span class="hidden lg:inline">恢复默认行程</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 移动端顶部视图切换 -->
+  <div class="lg:hidden bg-white border-b border-nordic-line px-4 py-2 flex items-center gap-2 shrink-0">
+    <button id="mobileTabList" onclick="switchMobileTab('list')" class="flex-1 py-2 rounded-xl text-xs font-semibold bg-nordic-accent text-white shadow-sm transition">
+      行程列表
+    </button>
+    <button id="mobileTabMap" onclick="switchMobileTab('map')" class="flex-1 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 transition">
+      地图路线
+    </button>
+  </div>
+
+  <!-- 主体左右分栏 -->
+  <main class="flex-1 flex overflow-hidden relative">
+
+    <!-- 左侧：行程列表 -->
+    <section id="leftPanel" class="w-full lg:w-[54%] xl:w-[49%] flex flex-col bg-nordic-bg border-r border-nordic-line overflow-hidden">
+      <!-- 天数标签栏 -->
+      <div class="bg-white border-b border-nordic-line px-4 sm:px-5 pt-3 pb-2.5 shrink-0">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold text-nordic-muted truncate">行程天数（把卡片拖到天数标签上可跨天移动）</span>
+          <button onclick="addNewDay()" class="inline-flex items-center gap-1 text-xs font-semibold text-nordic-accent hover:bg-nordic-accentSoft px-2.5 py-1 rounded-lg transition shrink-0">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            新增一天
+          </button>
+        </div>
+        <div id="dayTabsContainer" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
+      </div>
+
+      <!-- 当天主题与统计栏 -->
+      <div class="px-4 sm:px-5 py-3 shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <span id="currentDayBadge" class="px-2.5 py-1 rounded-xl bg-nordic-accent text-white text-xs font-bold shrink-0">Day 1</span>
+          <input
+            id="dayThemeInput"
+            type="text"
+            placeholder="当天主题..."
+            class="font-semibold text-sm sm:text-base text-nordic-ink bg-transparent border border-transparent hover:border-slate-200 focus:border-nordic-accent focus:bg-white rounded-xl px-2 py-1 outline-none w-full transition"
+          />
+          <button onclick="deleteCurrentDay()" title="删除当天" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition shrink-0">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs shrink-0 flex-wrap">
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white border border-nordic-line text-slate-700 shadow-sm">
+            <i data-lucide="clock" class="w-3.5 h-3.5 text-teal-600"></i>
+            游玩 <strong id="statPlayTime">0h</strong>
+          </span>
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white border border-nordic-line text-slate-700 shadow-sm">
+            <i data-lucide="route" class="w-3.5 h-3.5 text-amber-600"></i>
+            交通 <strong id="statTransitTime">0m</strong>
+          </span>
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white border border-nordic-line text-slate-700 shadow-sm">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-sky-600"></i>
+            <strong id="statDistance">0 km</strong>
+          </span>
+        </div>
+      </div>
+
+      <!-- 时间轴滚动区 -->
+      <div class="flex-1 overflow-y-auto px-4 sm:px-5 pb-24">
+        <div id="itineraryList" class="space-y-0"></div>
+
+        <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button
+            onclick="openItemModal()"
+            class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-nordic-accent hover:bg-[#22585f] text-white text-sm font-semibold shadow-soft hover:shadow-md transition"
+          >
+            <i data-lucide="search" class="w-4 h-4"></i>
+            搜索并添加地点 / 美食
+          </button>
+          <button
+            onclick="toggleMapPickMode()"
+            class="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-white hover:bg-slate-50 border border-nordic-line text-slate-700 text-sm font-medium shadow-sm transition"
+          >
+            <i data-lucide="mouse-pointer-click" class="w-4 h-4 text-nordic-accent"></i>
+            地图点选添加
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右侧：高德 Leaflet 地图 -->
+    <section id="rightPanel" class="hidden lg:flex flex-1 flex-col relative bg-slate-100">
+      <!-- 顶部悬浮搜索栏、图例与底图切换 -->
+      <div class="absolute top-4 left-4 right-4 z-[400] flex flex-col xl:flex-row xl:items-center justify-between gap-2 pointer-events-none">
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+          <!-- 地图浮动中文搜索框 -->
+          <div class="relative w-60 sm:w-72">
+            <div class="relative flex items-center">
+              <i data-lucide="search" class="w-4 h-4 text-nordic-accent absolute left-3 pointer-events-none"></i>
+              <input
+                id="mapSearchInput"
+                type="text"
+                autocomplete="off"
+                placeholder="搜中文地名并加入当天路线..."
+                class="w-full bg-white/95 backdrop-blur-md pl-9 pr-8 py-2 rounded-2xl shadow-soft border border-nordic-line text-xs font-medium text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-nordic-accent"
+              />
+              <span id="mapSearchSpinner" class="hidden absolute right-2.5 text-nordic-accent">
+                <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>
+              </span>
+            </div>
+            <div
+              id="mapSearchDropdown"
+              class="hidden absolute left-0 right-0 mt-1.5 bg-white rounded-2xl border border-nordic-line shadow-xl z-50 max-h-72 overflow-y-auto divide-y divide-slate-100"
+            ></div>
+          </div>
+
+          <div class="bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-2xl shadow-soft border border-nordic-line flex items-center gap-2.5 text-xs font-medium text-slate-700">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-teal-600 inline-block"></span>景点</span>
+            <span class="flex items-center gap-1 text-orange-600 font-bold"><span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block"></span>美食</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-violet-600 inline-block"></span>住宿</span>
+            <span class="flex items-center gap-1 hidden sm:flex"><span class="w-2.5 h-2.5 rounded-full bg-sky-600 inline-block"></span>交通</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pointer-events-auto">
+          <select
+            id="mapLayerSelect"
+            onchange="switchMapLayer(this.value)"
+            class="bg-white/95 backdrop-blur-md px-3 py-2 rounded-2xl shadow-soft border border-nordic-line text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+          >
+            <option value="amap_vec">高德矢量地图</option>
+            <option value="amap_sat">高德卫星影像</option>
+          </select>
+
+          <button
+            onclick="fitMapBounds()"
+            class="bg-white/95 hover:bg-white backdrop-blur-md px-3 py-2 rounded-2xl shadow-soft border border-nordic-line text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition"
+          >
+            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+            总览
+          </button>
+
+          <button
+            id="mapPickBtn"
+            onclick="toggleMapPickMode()"
+            class="bg-white/95 hover:bg-white backdrop-blur-md px-3 py-2 rounded-2xl shadow-soft border border-nordic-line text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition"
+          >
+            <i data-lucide="map-pin-plus" class="w-3.5 h-3.5 text-nordic-accent"></i>
+            <span>选点</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 地图选点提示条 -->
+      <div id="mapPickBanner" class="hidden absolute bottom-6 left-1/2 -translate-x-1/2 z-[400] bg-slate-900/90 text-white px-4 py-2.5 rounded-full text-xs font-medium shadow-lg flex items-center gap-2">
+        <i data-lucide="crosshair" class="w-4 h-4 text-amber-400"></i>
+        <span>点击地图任意位置即可快速添加新日程</span>
+        <button onclick="toggleMapPickMode(false)" class="ml-1 underline text-slate-300 hover:text-white">取消</button>
+      </div>
+
+      <div id="map" class="w-full h-full z-10"></div>
+    </section>
+  </main>
+
+  <!-- 新增 / 编辑日程卡片弹窗 -->
+  <div id="itemModal" class="hidden fixed inset-0 z-[1000] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-nordic-line overflow-hidden animate-fade-up max-h-[92vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-nordic-line flex items-center justify-between">
+        <h3 id="itemModalTitle" class="font-bold text-base text-nordic-ink">添加日程卡片</h3>
+        <button onclick="closeItemModal()" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="itemForm" class="p-6 space-y-4 overflow-y-auto">
+        <input type="hidden" id="editItemId" />
+
+        <!-- 中文搜索 + 下拉候选 -->
+        <div class="relative">
+          <label class="block text-xs font-bold text-nordic-accent mb-1.5 flex items-center gap-1">
+            <i data-lucide="search" class="w-3.5 h-3.5"></i>
+            中文搜索地点（选中后自动联动类型、时长与 Tips）
+          </label>
+          <div class="relative">
+            <input
+              id="placeSearchInput"
+              type="text"
+              autocomplete="off"
+              placeholder="例如：人民公园、宽窄巷子、洪崖洞、和顺古镇、跷脚牛肉..."
+              class="w-full pl-3.5 pr-9 py-2.5 rounded-xl border-2 border-nordic-accent/30 focus:border-nordic-accent bg-teal-50/30 text-sm focus:outline-none transition"
+            />
+            <span id="searchSpinner" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-nordic-accent">
+              <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+            </span>
+          </div>
+          <div
+            id="searchDropdown"
+            class="hidden absolute left-0 right-0 mt-1.5 bg-white rounded-2xl border border-nordic-line shadow-xl z-50 max-h-60 overflow-y-auto divide-y divide-slate-100"
+          ></div>
+          <p id="searchSourceHint" class="text-[11px] text-slate-400 mt-1">
+            优先高德 API；未填 Key 时自动启用内置川渝滇中文库 + 地理编码兜底。
+          </p>
+        </div>
+
+        <!-- 类型选择 -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-2">选择类型</label>
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-2" id="typeSelector">
+            <button type="button" data-type="spot" onclick="selectItemType('spot')" class="type-btn flex flex-col items-center gap-1 p-2.5 rounded-2xl border-2 text-xs font-medium transition">
+              <span class="text-lg">📍</span>景点
+            </button>
+            <button type="button" data-type="food" onclick="selectItemType('food')" class="type-btn flex flex-col items-center gap-1 p-2.5 rounded-2xl border-2 text-xs font-medium transition">
+              <span class="text-lg">🍴</span>美食
+            </button>
+            <button type="button" data-type="transport" onclick="selectItemType('transport')" class="type-btn flex flex-col items-center gap-1 p-2.5 rounded-2xl border-2 text-xs font-medium transition">
+              <span class="text-lg">🚆</span>交通
+            </button>
+            <button type="button" data-type="hotel" onclick="selectItemType('hotel')" class="type-btn flex flex-col items-center gap-1 p-2.5 rounded-2xl border-2 text-xs font-medium transition">
+              <span class="text-lg">🏨</span>住宿
+            </button>
+            <button type="button" data-type="shop" onclick="selectItemType('shop')" class="type-btn flex flex-col items-center gap-1 p-2.5 rounded-2xl border-2 text-xs font-medium transition">
+              <span class="text-lg">🛍️</span>购物
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">地点名称 *</label>
+          <input id="itemName" type="text" required placeholder="从上方搜索选中，或手动输入" class="w-full px-3.5 py-2.5 rounded-xl border border-nordic-line text-sm focus:border-nordic-accent focus:outline-none" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">推荐游玩时长</label>
+            <select id="itemDuration" class="w-full px-3.5 py-2.5 rounded-xl border border-nordic-line text-sm bg-white focus:border-nordic-accent focus:outline-none">
+              <option value="30">30 分钟</option>
+              <option value="45">45 分钟</option>
+              <option value="60">1 小时</option>
+              <option value="75">1小时15分</option>
+              <option value="90" selected>1.5 小时</option>
+              <option value="120">2 小时</option>
+              <option value="150">2.5 小时</option>
+              <option value="180">3 小时</option>
+              <option value="210">3.5 小时</option>
+              <option value="240">4 小时</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">固定开始时间（可选）</label>
+            <input id="itemCustomTime" type="time" class="w-full px-3.5 py-2.5 rounded-xl border border-nordic-line text-sm focus:border-nordic-accent focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">纬度 (Lat)</label>
+            <input id="itemLat" type="number" step="any" required placeholder="30.6574" class="w-full px-3.5 py-2.5 rounded-xl border border-nordic-line text-sm focus:border-nordic-accent focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">经度 (Lng)</label>
+            <input id="itemLng" type="number" step="any" required placeholder="104.0816" class="w-full px-3.5 py-2.5 rounded-xl border border-nordic-line text-sm focus:border-nordic-accent focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- 小红书攻略链接 -->
+        <div>
+          <label class="block text-xs font-bold text-rose-600 mb-1 flex items-center gap-1">
+            <span>📕</span>
+            小红书攻略 / 视频链接（支持直接粘贴分享口令，自动提取网址）
+          </label>
+          <input
+            id="itemXhsUrl"
+            type="text"
+            placeholder="例如：https://www.xiaohongshu.com/... 或直接粘贴小红书分享文案"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 bg-rose-50/30 text-sm focus:border-rose-400 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">备注 / 游玩 Tips</label>
+          <textarea id="itemNotes" rows="2" placeholder="例如：必点跷脚牛肉、建议提前线上取号" class="w-full px-3.5 py-2.5 rounded-xl border border-nordic-line text-sm focus:border-nordic-accent focus:outline-none resize-none"></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeItemModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">取消</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-nordic-accent hover:bg-[#22585f] text-white shadow-sm transition">保存卡片</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 高德搜索 API Key 设置弹窗 -->
+  <div id="amapKeyModal" class="hidden fixed inset-0 z-[1000] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl border border-nordic-line overflow-hidden animate-fade-up">
+      <div class="px-6 py-4 border-b border-nordic-line flex items-center justify-between bg-teal-50/60">
+        <div class="flex items-center gap-2">
+          <i data-lucide="key-round" class="w-5 h-5 text-nordic-accent"></i>
+          <h3 class="font-bold text-base text-nordic-ink">高德中文搜索设置</h3>
+        </div>
+        <button onclick="closeAmapKeyModal()" class="p-1.5 rounded-xl hover:bg-white text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          填入你自己的<strong>高德开放平台 Web 服务 API Key</strong> 后，搜索将优先直连高德全国 POI 库，中文店铺/餐厅/景点最全最准。Key 仅保存在你当前浏览器本地。
+        </p>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">高德 Web 服务 API Key</label>
+          <input
+            id="amapKeyInput"
+            type="text"
+            placeholder="输入 32 位高德 Web 服务 Key..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-nordic-line text-sm font-mono focus:border-nordic-accent focus:outline-none"
+          />
+        </div>
+        <p class="text-[11px] text-slate-400">
+          不填也可以正常使用！系统会自动使用内置的<strong>川渝滇热门景点与美食中文库</strong> + 在线地理编码兜底。
+        </p>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button onclick="clearAmapKey()" class="px-3.5 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 transition">清除 Key</button>
+          <button onclick="saveAmapKey()" class="px-5 py-2 rounded-xl bg-nordic-accent text-white text-sm font-semibold hover:bg-[#22585f] transition">保存设置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 住宿与大交通汇总弹窗 -->
+  <div id="logisticsModal" class="hidden fixed inset-0 z-[1000] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-2xl shadow-2xl border border-nordic-line overflow-hidden animate-fade-up max-h-[90vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-nordic-line flex items-center justify-between bg-indigo-50/50">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+            <i data-lucide="briefcase" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-nordic-ink">住宿与大交通信息汇总</h3>
+            <p class="text-xs text-slate-500">集中管理成都、重庆、腾冲、乐山的航班/高铁及酒店预订</p>
+          </div>
+        </div>
+        <button onclick="closeLogisticsModal()" class="p-1.5 rounded-xl hover:bg-white text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-6 overflow-y-auto">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="plane-takeoff" class="w-4 h-4 text-sky-600"></i>
+              航班 / 高铁大交通
+            </h4>
+            <button onclick="addFlightEntry()" class="text-xs font-semibold text-indigo-600 hover:bg-indigo-50 px-2.5 py-1 rounded-lg transition">+ 添加班次</button>
+          </div>
+          <div id="flightsList" class="space-y-3"></div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="font-bold text-sm text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="bed-double" class="w-4 h-4 text-violet-600"></i>
+              酒店住宿（同步标记在地图上）
+            </h4>
+            <button onclick="addHotelEntry()" class="text-xs font-semibold text-indigo-600 hover:bg-indigo-50 px-2.5 py-1 rounded-lg transition">+ 添加酒店</button>
+          </div>
+          <div id="hotelsList" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-nordic-line bg-slate-50 flex justify-end">
+        <button onclick="closeLogisticsModal()" class="px-5 py-2 rounded-xl bg-nordic-accent text-white text-sm font-semibold hover:bg-[#22585f] transition">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[1200] hidden bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-lg text-xs font-medium flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastText">已保存</span>
+  </div>
+
+  <!-- AI 智能行程助手滑出式侧边栏 -->
+  <div id="aiDrawerBackdrop" onclick="closeAiDrawer()" class="hidden fixed inset-0 z-[1050] bg-slate-900/35 backdrop-blur-xs transition-opacity"></div>
+  <aside
+    id="aiDrawer"
+    class="fixed top-0 right-0 bottom-0 z-[1100] w-full max-w-md bg-white shadow-2xl border-l border-nordic-line transform translate-x-full transition-transform duration-300 flex flex-col"
+  >
+    <!-- 抽屉头部 -->
+    <div class="px-5 py-4 border-b border-nordic-line bg-gradient-to-r from-violet-50 via-white to-teal-50 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-violet-600 to-teal-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="font-bold text-sm sm:text-base text-nordic-ink">AI 智能行程助手</h3>
+          <p class="text-[11px] text-slate-500">粘贴小红书截图，一键提取并替换行程</p>
+        </div>
+      </div>
+      <button onclick="closeAiDrawer()" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 transition">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- 抽屉内容区 -->
+    <div class="flex-1 overflow-y-auto p-5 space-y-4">
+      <!-- 截图上传 / 拖拽 / Ctrl+V 粘贴区 -->
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">1. 上传小红书攻略 / 路线截图（可选）</label>
+        <div
+          id="aiDropZone"
+          onclick="document.getElementById('aiImageInput').click()"
+          ondragover="handleAiDragOver(event)"
+          ondragleave="handleAiDragLeave(event)"
+          ondrop="handleAiDrop(event)"
+          class="border-2 border-dashed border-slate-300 hover:border-nordic-accent bg-slate-50/70 rounded-2xl p-4 text-center cursor-pointer transition relative overflow-hidden"
+        >
+          <input id="aiImageInput" type="file" accept="image/*" class="hidden" onchange="handleAiFileSelect(event)" />
+          <div id="aiDropPlaceholder" class="space-y-1.5 py-2">
+            <div class="w-10 h-10 rounded-2xl bg-white shadow-xs border border-slate-200 flex items-center justify-center mx-auto text-nordic-accent">
+              <i data-lucide="image-plus" class="w-5 h-5"></i>
+            </div>
+            <p class="text-xs font-semibold text-slate-700">点击选择图片、拖拽到这里，或直接 Ctrl+V 粘贴</p>
+            <p class="text-[11px] text-slate-400">支持小红书路线图、美食合集截图</p>
+          </div>
+          <div id="aiImagePreviewWrap" class="hidden relative">
+            <img id="aiImagePreview" src="" alt="上传的截图预览" class="max-h-48 mx-auto rounded-xl object-contain border border-slate-200 bg-white" />
+            <button
+              type="button"
+              onclick="clearAiImage(event)"
+              title="移除图片"
+              class="absolute top-1 right-1 w-7 h-7 rounded-full bg-slate-900/75 hover:bg-rose-600 text-white flex items-center justify-center shadow transition"
+            >
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 文字指令 -->
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">2. 告诉 AI 你想怎么调整</label>
+        <textarea
+          id="aiPromptInput"
+          rows="3"
+          placeholder="例如：把这张图里的路线替换掉 Day 2；或：提取图里的美食加到当前天数..."
+          class="w-full px-3.5 py-2.5 rounded-2xl border border-nordic-line text-sm focus:border-nordic-accent focus:outline-none resize-none bg-slate-50/40"
+        ></textarea>
+        <div class="flex flex-wrap gap-1.5 mt-2">
+          <button type="button" onclick="setAiQuickPrompt('提取截图中的所有景点和美食，并估算合理游玩时长与坐标')" class="text-[11px] px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 hover:bg-teal-100 font-medium transition">提取全部路线</button>
+          <button type="button" onclick="setAiQuickPrompt('只提取截图里的美食餐厅推荐，标为美食类型')" class="text-[11px] px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 hover:bg-orange-100 font-medium transition">仅提取美食</button>
+          <button type="button" onclick="setAiQuickPrompt('帮我替换当天行程，推荐更顺路的川渝滇打卡顺序')" class="text-[11px] px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 hover:bg-violet-100 font-medium transition">优化当天路线</button>
+        </div>
+      </div>
+
+      <!-- 触发分析按钮 -->
+      <button
+        id="aiAnalyzeBtn"
+        type="button"
+        onclick="runAiExtraction()"
+        class="w-full py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-teal-600 hover:from-violet-700 hover:to-teal-700 text-white text-sm font-bold shadow-md flex items-center justify-center gap-2 transition disabled:opacity-60"
+      >
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>开始智能识别与提取</span>
+      </button>
+
+      <!-- 加载状态 -->
+      <div id="aiLoadingBox" class="hidden rounded-2xl bg-teal-50/70 border border-teal-200/80 p-4 flex items-center gap-3 text-xs text-teal-800">
+        <i data-lucide="loader-2" class="w-5 h-5 animate-spin shrink-0 text-teal-600"></i>
+        <div>
+          <div class="font-bold">AI 正在读取截图与行程上下文...</div>
+          <div class="text-[11px] text-teal-600 mt-0.5">自动识别地点、美食图标、推荐时长与经纬度坐标</div>
+        </div>
+      </div>
+
+      <!-- 错误提示 -->
+      <div id="aiErrorBox" class="hidden rounded-2xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-700 leading-relaxed"></div>
+
+      <!-- AI 提取结果预览与应用面板 -->
+      <div id="aiResultPanel" class="hidden space-y-3 pt-2 border-t border-nordic-line">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="list-checks" class="w-4 h-4 text-nordic-accent"></i>
+            AI 提取结果（<span id="aiResultCount">0</span> 项）
+          </h4>
+          <button type="button" onclick="clearAiResults()" class="text-[11px] text-slate-400 hover:text-slate-600">清空</button>
+        </div>
+
+        <p id="aiSummaryText" class="text-xs text-slate-600 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100 leading-relaxed"></p>
+
+        <div id="aiExtractedList" class="space-y-2"></div>
+
+        <!-- 目标天数与操作模式选择 -->
+        <div class="rounded-2xl bg-slate-50 border border-nordic-line p-3.5 space-y-2.5">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">目标天数</label>
+              <select id="aiTargetDaySelect" onchange="renderAiReplaceItemOptions()" class="w-full px-2.5 py-1.5 rounded-xl border border-nordic-line bg-white text-xs font-semibold outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">应用方式</label>
+              <select id="aiApplyModeSelect" onchange="toggleAiReplaceItemSelect()" class="w-full px-2.5 py-1.5 rounded-xl border border-nordic-line bg-white text-xs font-semibold outline-none">
+                <option value="append">追加到当天行程</option>
+                <option value="replace_day">替换当天全部行程</option>
+                <option value="replace_item">替换某个指定地点</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="aiReplaceItemWrap" class="hidden">
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">选择要被替换的原有地点</label>
+            <select id="aiReplaceItemSelect" class="w-full px-2.5 py-1.5 rounded-xl border border-nordic-line bg-white text-xs outline-none"></select>
+          </div>
+
+          <button
+            type="button"
+            onclick="applyAiItemsToTrip()"
+            class="w-full py-2.5 rounded-xl bg-nordic-accent hover:bg-[#22585f] text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition"
+          >
+            <i data-lucide="check" class="w-4 h-4"></i>
+            一键应用到行程并同步地图
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    // ===========================
+    // 1. 常量与类型配置
+    // ===========================
+    const STORAGE_KEY = 'tripflow_china_14d_2027_v3';
+    const AMAP_KEY_STORAGE = 'tripflow_amap_web_key';
+
+    const TYPE_CONFIG = {
+      spot: {
+        label: '景点', emoji: '📍', color: '#0D9488',
+        badgeBg: 'bg-teal-50', badgeText: 'text-teal-700', border: 'border-teal-200', cardAccent: 'border-l-teal-500',
+      },
+      food: {
+        label: '美食', emoji: '🍴', color: '#EA580C',
+        badgeBg: 'bg-orange-100', badgeText: 'text-orange-700', border: 'border-orange-300', cardAccent: 'border-l-orange-500',
+      },
+      transport: {
+        label: '交通', emoji: '🚆', color: '#0284C7',
+        badgeBg: 'bg-sky-50', badgeText: 'text-sky-700', border: 'border-sky-200', cardAccent: 'border-l-sky-500',
+      },
+      hotel: {
+        label: '住宿', emoji: '🏨', color: '#7C3AED',
+        badgeBg: 'bg-violet-50', badgeText: 'text-violet-700', border: 'border-violet-200', cardAccent: 'border-l-violet-500',
+      },
+      shop: {
+        label: '购物', emoji: '🛍️', color: '#16A34A',
+        badgeBg: 'bg-emerald-50', badgeText: 'text-emerald-700', border: 'border-emerald-200', cardAccent: 'border-l-emerald-500',
+      },
+    };
+
+    const TRANSIT_MODES = {
+      walk: { label: '步行', icon: 'footprints', speedKmh: 4.5 },
+      metro: { label: '地铁', icon: 'tram-front', speedKmh: 26 },
+      taxi: { label: '打车', icon: 'car', speedKmh: 36 },
+      drive: { label: '自驾', icon: 'navigation', speedKmh: 42 },
+    };
+
+    // ===========================
+    // 2. 内置川渝滇热门景点与美食中文库（无 Key 时瞬时搜索 + 智能联动）
+    // ===========================
+    const BUILTIN_CHINA_POI_DB = [
+      // 成都
+      { name: '春熙路 & IFS爬墙熊猫', city: '成都', address: '成都市锦江区红星路三段1号', lat: 30.6558, lng: 104.0809, type: 'spot', duration: 90, notes: '上 IFS 7楼露台拍爬墙熊猫正面，周边商圈适合逛拍。' },
+      { name: '成都远洋太古里 & 大慈寺', city: '成都', address: '成都市锦江区中纱帽街8号', lat: 30.6548, lng: 104.0837, type: 'spot', duration: 90, notes: '传统川西建筑与潮流街区结合，傍晚灯光氛围极佳。' },
+      { name: '成都大熊猫繁育研究基地', city: '成都', address: '成都市成华区熊猫大道1375号', lat: 30.7336, lng: 104.1445, type: 'spot', duration: 210, notes: '务必早起入园，上午熊猫最活跃；可南门或西门进。' },
+      { name: '文殊院', city: '成都', address: '成都市青羊区文殊院街66号', lat: 30.6749, lng: 104.0725, type: 'spot', duration: 75, notes: '清幽古寺红墙拍照出片，顺路可买宫廷糕点。' },
+      { name: '宽窄巷子', city: '成都', address: '成都市青羊区长顺上街127号', lat: 30.6635, lng: 104.0537, type: 'spot', duration: 90, notes: '由宽巷子、窄巷子、井巷子组成，错峰游览体验更好。' },
+      { name: '奎星楼街小吃', city: '成都', address: '成都市青羊区奎星楼街', lat: 30.6665, lng: 104.0531, type: 'food', duration: 90, notes: '本地美食街，推荐冒椒火辣、糖油果子、蛋烘糕。' },
+      { name: '武侯祠', city: '成都', address: '成都市武侯区武侯祠大街231号', lat: 30.6458, lng: 104.0478, type: 'spot', duration: 90, notes: '三国文化圣地，红墙竹影必打卡。' },
+      { name: '锦里古街', city: '成都', address: '成都市武侯区武侯祠大街231号附1号', lat: 30.6453, lng: 104.0497, type: 'spot', duration: 75, notes: '紧邻武侯祠，傍晚红灯笼亮起后很有韵味。' },
+      { name: '人民公园鹤鸣茶社', city: '成都', address: '成都市青羊区少城路12号', lat: 30.6584, lng: 104.0566, type: 'spot', duration: 90, notes: '喝盖碗茶、体验掏耳朵，感受地道老成都慢生活。' },
+      { name: '玉林路串串 / 小酒馆', city: '成都', address: '成都市武侯区玉林西路', lat: 30.6305, lng: 104.0638, type: 'food', duration: 120, notes: '烟火气十足的夜晚，串串香配微醺小酒馆。' },
+      { name: '东郊记忆', city: '成都', address: '成都市成华区建设南支路4号', lat: 30.6683, lng: 104.1223, type: 'spot', duration: 120, notes: '工业风红砖厂房文创园，打卡“成都”文字墙。' },
+      { name: '成都东站', city: '成都', address: '成都市成华区邛崃山路333号', lat: 30.6295, lng: 104.1415, type: 'transport', duration: 60, notes: '高铁枢纽，提前45分钟到站安检检票。' },
+      { name: '杜甫草堂', city: '成都', address: '成都市青羊区青华路37号', lat: 30.6602, lng: 104.0282, type: 'spot', duration: 120, notes: '诗圣故居，园林清幽雅致。' },
+      { name: '九眼桥', city: '成都', address: '成都市锦江区滨江东路', lat: 30.6406, lng: 104.0882, type: 'spot', duration: 60, notes: '成都夜景观赏点，廊桥倒影很美。' },
+      // 重庆
+      { name: '解放碑步行街', city: '重庆', address: '重庆市渝中区民权路', lat: 29.5572, lng: 106.5771, type: 'spot', duration: 75, notes: '重庆地标商圈，拍照打卡与逛街中心。' },
+      { name: '八一好吃街', city: '重庆', address: '重庆市渝中区八一路', lat: 29.5558, lng: 106.5762, type: 'food', duration: 75, notes: '酸辣粉、山城小汤圆、降龙爪爪、玫瑰冰粉。' },
+      { name: '洪崖洞 & 千厮门大桥夜景', city: '重庆', address: '重庆市渝中区嘉陵江滨江路88号', lat: 29.5622, lng: 106.5791, type: 'spot', duration: 120, notes: '19:30后亮灯最美，步行到千厮门大桥拍全景。' },
+      { name: '湖广会馆', city: '重庆', address: '重庆市渝中区东水门正街4号', lat: 29.5567, lng: 106.5887, type: 'spot', duration: 90, notes: '明黄古建筑群与东水门大桥同框非常出片。' },
+      { name: '长江索道', city: '重庆', address: '重庆市渝中区新华路151号', lat: 29.5546, lng: 106.5829, type: 'spot', duration: 60, notes: '建议提前网上取号，从上新街南站往返排队更短。' },
+      { name: '龙门浩老街', city: '重庆', address: '重庆市南岸区南滨路', lat: 29.5469, lng: 106.5912, type: 'spot', duration: 90, notes: '依山而建的文艺老街，远眺渝中半岛。' },
+      { name: '南滨路江湖菜', city: '重庆', address: '重庆市南岸区南滨路沿线', lat: 29.5492, lng: 106.5863, type: 'food', duration: 105, notes: '麻辣鲜香的江湖菜配绝美江景。' },
+      { name: '李子坝轻轨穿楼', city: '重庆', address: '重庆市渝中区李子坝正街', lat: 29.5535, lng: 106.5364, type: 'spot', duration: 45, notes: '在观景台拍摄轻轨2号线穿楼奇观。' },
+      { name: '鹅岭二厂文创园', city: '重庆', address: '重庆市渝中区鹅岭正街1号', lat: 29.5542, lng: 106.5416, type: 'shop', duration: 90, notes: '文艺小店与天台江景视野超棒。' },
+      { name: '十八梯传统风貌区', city: '重庆', address: '重庆市渝中区十八梯', lat: 29.5529, lng: 106.5698, type: 'spot', duration: 90, notes: '感受老山城梯坎与吊脚楼风情。' },
+      { name: '山城步道', city: '重庆', address: '重庆市渝中区中兴路', lat: 29.5515, lng: 106.5633, type: 'spot', duration: 90, notes: '悬空栈道俯瞰长江，全程下坡走起来最省力。' },
+      { name: '磁器口古镇', city: '重庆', address: '重庆市沙坪坝区磁南街1号', lat: 29.5786, lng: 106.4525, type: 'spot', duration: 120, notes: '千年古镇，可买陈麻花、体验巴渝文化。' },
+      { name: '魁星楼', city: '重庆', address: '重庆市渝中区临江门', lat: 29.5613, lng: 106.5756, type: 'spot', duration: 45, notes: '体验“以为在1楼，低头竟在22楼”。' },
+      { name: '观音桥美食街', city: '重庆', address: '重庆市江北区观音桥步行街', lat: 29.5759, lng: 106.5318, type: 'food', duration: 105, notes: '夜生活超热闹，推荐烤脑花、抄手与甜品。' },
+      { name: '重庆江北国际机场', city: '重庆', address: '重庆市渝北区两路街道', lat: 29.7192, lng: 106.6417, type: 'transport', duration: 120, notes: '提前2小时抵达机场办理值机安检。' },
+      // 腾冲
+      { name: '和顺古镇', city: '腾冲', address: '云南省腾冲市和顺镇', lat: 25.0072, lng: 98.4596, type: 'spot', duration: 150, notes: '小桥流水、青石板巷与田园日落极其治愈。' },
+      { name: '腾冲驼峰机场', city: '腾冲', address: '云南省腾冲市清水镇', lat: 24.9381, lng: 98.4828, type: 'transport', duration: 90, notes: '机场打车到和顺古镇约25分钟。' },
+      { name: '铜瓢牛肉 / 大救驾', city: '腾冲', address: '腾冲市和顺古镇内', lat: 25.0091, lng: 98.4573, type: 'food', duration: 90, notes: '腾冲必吃！大救驾是炒饵块，配铜瓢牛肉锅。' },
+      { name: '叠水河瀑布', city: '腾冲', address: '腾冲市腾越镇叠水河', lat: 25.0258, lng: 98.4777, type: 'spot', duration: 60, notes: '中国唯一的城市火山堰塞瀑布。' },
+      { name: '国殇墓园', city: '腾冲', address: '腾冲市天成社区太极小区', lat: 25.0211, lng: 98.4765, type: 'spot', duration: 90, notes: '庄严肃穆的滇西抗战纪念地，铭记历史。' },
+      { name: '高黎贡山轻徒步', city: '腾冲', address: '腾冲市高黎贡山国家级自然保护区', lat: 25.0982, lng: 98.6685, type: 'spot', duration: 240, notes: '穿越原始森林，务必穿防滑徒步鞋并带好补给。' },
+      { name: '腾冲热海风景区', city: '腾冲', address: '腾冲市清水乡热海路', lat: 24.9482, lng: 98.4368, type: 'spot', duration: 150, notes: '观赏沸腾的大滚锅，体验地热蒸汽。' },
+      { name: '热海浴谷 / 美女池温泉', city: '腾冲', address: '腾冲市热海风景区内', lat: 24.9498, lng: 98.4384, type: 'spot', duration: 150, notes: '天然硫磺温泉，记得自备泳衣与多补水。' },
+      { name: '火山地热国家地质公园', city: '腾冲', address: '腾冲市马站乡', lat: 25.2179, lng: 98.4978, type: 'spot', duration: 150, notes: '攀登大空山/小空山俯瞰完整火山口。' },
+      { name: '北海湿地', city: '腾冲', address: '腾冲市北海乡', lat: 25.1204, lng: 98.5515, type: 'spot', duration: 120, notes: '冬季候鸟栖息与漂浮草甸景观。' },
+      { name: '腾冲稀豆粉', city: '腾冲', address: '腾冲市腾越镇老街', lat: 25.0195, lng: 98.4846, type: 'food', duration: 60, notes: '配油条或烤饵块吃，顺滑香浓。' },
+      // 乐山
+      { name: '乐山大佛', city: '乐山', address: '四川省乐山市市中区凌云路', lat: 29.5450, lng: 103.7736, type: 'spot', duration: 180, notes: '建议北门进，可走九曲栈道从佛头下到佛脚或乘船看全景。' },
+      { name: '跷脚牛肉 / 钵钵鸡', city: '乐山', address: '乐山市市中区顺城街', lat: 29.5632, lng: 103.7601, type: 'food', duration: 75, notes: '乐山美食精华！鲜香嫩滑的牛肉配红油藤椒钵钵鸡。' },
+      { name: '张公桥美食街', city: '乐山', address: '乐山市市中区张公桥街', lat: 29.5668, lng: 103.7615, type: 'food', duration: 90, notes: '卡饼、蛋烘糕、甜皮鸭、豆腐脑一站式吃遍。' },
+    ];
+
+    // ===========================
+    // 3. 完整 14 天真实默认行程（2027/2/8 – 2/21）
+    // ===========================
+    function getDefaultData() {
+      return {
+        tripTitle: '川渝滇 14日漫游（成都·重庆·腾冲·乐山）',
+        activeDayId: 'day-1',
+        days: [
+          {
+            id: 'day-1', label: 'Day 1', date: '2/8', city: '成都', theme: '2/8 成都 · 初遇春熙太古里', startTime: '14:00',
+            items: [
+              { id: 'd1-1', name: '抵达成都入住春熙路/太古里', type: 'hotel', lat: 30.6563, lng: 104.0811, duration: 45, customTime: '14:00', transitModeToNext: 'walk', notes: '放下行李稍作休整，开启2027新春漫游', xhsUrl: '' },
+              { id: 'd1-2', name: '春熙路 & IFS爬墙熊猫', type: 'spot', lat: 30.6558, lng: 104.0809, duration: 60, customTime: '', transitModeToNext: 'walk', notes: '上 IFS 7楼露台和爬墙熊猫正面合影', xhsUrl: '' },
+              { id: 'd1-3', name: '太古里 & 大慈寺', type: 'spot', lat: 30.6548, lng: 104.0837, duration: 90, customTime: '', transitModeToNext: 'walk', notes: '传统川西建筑与潮流街区完美融合', xhsUrl: '' },
+              { id: 'd1-4', name: '成都火锅晚餐', type: 'food', lat: 30.6579, lng: 104.0792, duration: 90, customTime: '', transitModeToNext: 'walk', notes: '推荐牛油红锅配毛肚、黄喉、手工冰粉解辣', xhsUrl: '' },
+            ],
+          },
+          {
+            id: 'day-2', label: 'Day 2', date: '2/9', city: '成都', theme: '2/9 成都 · 国宝熊猫与古街小吃', startTime: '08:00',
+            items: [
+              { id: 'd2-1', name: '成都大熊猫繁育研究基地', type: 'spot', lat: 30.7336, lng: 104.1445, duration: 210, customTime: '08:00', transitModeToNext: 'taxi', notes: '建议早起看熊猫吃竹子，南门进或西门进', xhsUrl: '' },
+              { id: 'd2-2', name: '文殊院', type: 'spot', lat: 30.6749, lng: 104.0725, duration: 75, customTime: '', transitModeToNext: 'metro', notes: '清幽古寺，红墙拍照非常出片，顺路买宫廷糕点', xhsUrl: '' },
+              { id: 'd2-3', name: '宽窄巷子', type: 'spot', lat: 30.6635, lng: 104.0537, duration: 90, customTime: '', transitModeToNext: 'walk', notes: '由宽巷子、窄巷子、井巷子三条平行古街组成', xhsUrl: '' },
+              { id: 'd2-4', name: '奎星楼街小吃', type: 'food', lat: 30.6665, lng: 104.0531, duration: 90, customTime: '', transitModeToNext: 'walk', notes: '成都本地美食一条街，冒椒火辣、糖油果子、蛋烘糕', xhsUrl: '' },
+            ],
+          },
+          {
+            id: 'day-3', label: 'Day 3', date: '2/10', city: '成都', theme: '2/10 成都 · 三国文化与慢茶馆', startTime: '09:30',
+            items: [
+              { id: 'd3-1', name: '武侯祠', type: 'spot', lat: 30.6458, lng: 104.0478, duration: 90, customTime: '09:30', transitModeToNext: 'walk', notes: '中国唯一的君臣合祀祠庙，红墙竹影必打卡', xhsUrl: '' },
+              { id: 'd3-2', name: '锦里古街', type: 'spot', lat: 30.6453, lng: 104.0497, duration: 75, customTime: '', transitModeToNext: 'metro', notes: '紧邻武侯祠，川西民居风格古街', xhsUrl: '' },
+              { id: 'd3-3', name: '人民公园鹤鸣茶社', type: 'spot', lat: 30.6584, lng: 104.0566, duration: 90, customTime: '', transitModeToNext: 'taxi', notes: '喝一碗盖碗茶、体验掏耳朵，感受老成都慢生活', xhsUrl: '' },
+              { id: 'd3-4', name: '玉林路串串/小酒馆', type: 'food', lat: 30.6305, lng: 104.0638, duration: 120, customTime: '', transitModeToNext: 'walk', notes: '烟火气十足的夜晚，串串香配微醺小酒馆', xhsUrl: '' },
+            ],
+          },
+          {
+            id: 'day-4', label: 'Day 4', date: '2/11', city: '重庆', theme: '2/11 成都→重庆 · 8D魔幻初体验', startTime: '09:30',
+            items: [
+              { id: 'd4-1', name: '成都东站乘高铁至重庆', type: 'transport', lat: 30.6295, lng: 104.1415, duration: 120, customTime: '09:30', transitModeToNext: 'metro', notes: '车程约1.5小时，抵达重庆北站/沙坪坝站', xhsUrl: '' },
+              { id: 'd4-2', name: '解放碑步行街', type: 'spot', lat: 29.5572, lng: 106.5771, duration: 75, customTime: '', transitModeToNext: 'walk', notes: '重庆地标商圈，拍照打卡', xhsUrl: '' },
+              { id: 'd4-3', name: '八一好吃街', type: 'food', lat: 29.5558, lng: 106.5762, duration: 75, customTime: '', transitModeToNext: 'walk', notes: '酸辣粉、山城小汤圆、降龙爪爪、冰粉', xhsUrl: '' },
+              { id: 'd4-4', name: '洪崖洞 & 千厮门大桥夜景', type: 'spot', lat: 29.5622, lng: 106.5791, duration: 120, customTime: '', transitModeToNext: 'walk', notes: '19:30后亮灯最美，建议走到千厮门大桥拍全景', xhsUrl: '' },
+            ],
+          },
+          {
+            id: 'day-5', label: 'Day 5', date: '2/12', city: '重庆', theme: '2/12 重庆 · 两江索道与老街', startTime: '09:30',
+            items: [
+              { id: 'd5-1', name: '湖广会馆', type: 'spot', lat: 29.5567, lng: 106.5887, duration: 90, customTime: '09:30', transitModeToNext: 'walk', notes: '明黄古建筑群与东水门大桥同框', xhsUrl: '' },
+              { id: 'd5-2', name: '长江索道', type: 'spot', lat: 29.5546, lng: 106.5829, duration: 60, customTime: '', transitModeToNext: 'walk', notes: '建议提前网上取号，从上新街南站往返排队更短', xhsUrl: '' },
+              { id: 'd5-3', name: '龙门浩老街', type: 'spot', lat: 29.5469, lng: 106.5912, duration: 90, customTime: '', transitModeToNext: 'walk', notes: '依山而建的文艺老街，远眺渝中半岛', xhsUrl: '' },
+              { id: 'd5-4', name: '南滨路江湖菜', type: 'food', lat: 29.5492, lng: 106.5863, duration: 105, customTime: '', transitModeToNext: 'walk', notes: '边吃麻辣鲜香的江湖菜边欣赏对岸夜景', xhsUrl: '' },
+            ],
+          },
+          {
+            id: 'day-6', label: 'Day 6', date: '2/13', city: '重庆', theme: '2/13 重庆 · 轻轨穿楼与老重庆', startTime: '09:30',
+            items: [
+              { id: 'd6-1', name: '李子坝轻轨穿楼', type: 'spot', lat: 29.5535, lng: 106.5364, duration: 45, customTime: '09:30', transitModeToNext: 'taxi', notes: '在观景台拍摄轻轨2号线穿楼奇观', xhsUrl: '' },
+              { id: 'd6-2', name: '鹅岭二厂文创园', type: 'shop', lat: 29.5542, lng: 106.5416, duration: 90, customTime: '', transitModeToNext: 'metro', notes: '文艺小店与天台江景视野超棒', xhsUrl: '' },
+              { id: 'd6-3', name: '十八梯传统风貌区', type: 'spot', lat: 29.5529, lng: 106.5698, duration: 90, customTime: '', transitModeToNext: 'walk', notes: '感受山城梯坎与吊脚楼风情', xhsUrl: '' },
+              { id: 'd6-4', name: '重庆老火锅', type: 'food', lat: 29.5561, lng: 106.5715, duration: 105, customTime: '', transitModeToNext: 'walk', notes: '防空洞或社区老火锅，牛油香醇地道', xhsUrl: '' },
+            ],
+          },
+          {
+            id: 'day-7', label: 'Day 7', date: '2/14', city: '重庆', theme: '2/14 重庆 · 山城步道与古镇', startTime: '09:30',
+            items: [
+              { id: 'd7-1', name: '山城步道', type: 'spot', lat: 29.5515, lng: 106.5633, duration: 90, customTime: '09:30', transitModeToNext: 'metro', notes: '悬空栈道俯瞰长江，全程下坡走起来最省力', xhsUrl: '' },
+              { id: 'd7-2', name: '磁器口古镇', type: 'spot', lat: 29.5786, lng: 106.4525, duration: 120, customTime: '', transitModeToNext: 'metro', notes: '千年古镇，可买陈麻花、体验巴渝文化', xhsUrl: '' },
+              { id: 'd7-3', name: '魁星楼', type: 'spot', lat: 29.5613, lng: 106.5756, duration: 45, customTime: '', transitModeToNext: 'metro', notes: '体验“以为在1楼，低头一看竟在22楼”', xhsUrl: '' },
+              { id: 'd7-4', name: '观音桥美食街', type: 'food', lat: 29.5759, lng: 106.5318, duration: 105, customTime: '', transitModeToNext: 'walk', notes: '夜生活超热闹，推荐烤脑花、抄手与甜品', xhsUrl: '' },
+            ],
+          },
+          {
+            id: 'day-8', label: 'Day 8', date: '2/15', city: '腾冲', theme: '2/15 重庆→腾冲 · 抵达和顺古镇', startTime: '10:00',
+            items: [
+              { id: 'd8-1', name: '江北机场飞往腾冲驼峰机场', type: 'transport', lat: 29.7192, lng: 106.6417, duration: 150, customTime: '10:00', transitModeToNext: 'taxi', notes: '飞行约2小时，机场打车到和顺古镇约25分钟', xhsUrl: '' },
+              { id: 'd8-2', name: '入住和顺古镇客栈', type: 'hotel', lat: 25.0086, lng: 98.4581, duration: 45, customTime: '', transitModeToNext: 'walk', notes: '推荐选择视野开阔、安静的古镇观景客栈', xhsUrl: '' },
+              { id: 'd8-3', name: '和顺古镇傍晚漫步', type: 'spot', lat: 25.0072, lng: 98.4596, duration: 90, customTime: '', transitModeToNext: 'walk', notes: '小桥流水、青石板巷与田园日落极其治愈', xhsUrl: '' },
+              { id: 'd8-4', name: '铜瓢牛肉/大救驾', type: 'food', lat: 25.0091, lng: 98.4573, duration: 90, customTime: '', transitModeToNext: 'walk', notes: '腾冲经典必吃！大救驾是炒饵块，配铜瓢牛肉锅', xhsUrl: '' },
+            ],
+          },
+          {
+            id: 'day-9', label: 'Day 9', date: '2/16', city: '腾冲', theme: '2/16 腾冲 · 古镇晨韵与历史记忆', startTime: '08:30',
+            items: [
+              { id: 'd9-1', name: '和顺古镇清晨与洗衣亭', type: 'spot', lat: 25.0063, lng: 98.4609, duration: 90, customTime: '08:30', transitModeToNext: 'taxi', notes: '清晨薄雾下的洗衣亭与和顺图书馆格外宁静', xhsUrl: '' },
+              { id: 'd9-2', name: '叠水河瀑布', type: 'spot', lat: 25.0258, lng: 98.4777, duration: 60, customTime: '', transitModeToNext: 'walk', notes: '中国唯一的城市火山堰塞瀑布', xhsUrl: '' },
+              { id: 'd9-3', name: '古镇特色饵丝', type: 'food', lat: 25.0221, lng: 98.4812, duration: 60, customTime: '', transitModeToNext: 'taxi', notes: '热乎乎的酸辣饵丝或鲜肉饵丝', xhsUrl: '' },
+              { id: 'd9-4', name: '国殇墓园', type: 'spot', lat: 25.0211, lng: 98.4765, duration: 90, customTime: '', transitModeToNext: 'walk', notes: '庄严肃穆的滇西抗战纪念地，铭记历史', xhsUrl: '' },
+            ],
+          },
+          {
+            id: 'day-10', label: 'Day 10', date: '2/17', city: '腾冲', theme: '2/17 腾冲 · 高黎贡山原始轻徒步', startTime: '09:00',
+            items: [
+              { id: 'd10-1', name: '高黎贡山轻徒步', type: 'spot', lat: 25.0982, lng: 98.6685, duration: 240, customTime: '09:00', transitModeToNext: 'taxi', notes: '穿越原始森林与高山草甸，建议穿防滑徒步鞋', xhsUrl: '' },
+              { id: 'd10-2', name: '农家柴火菜', type: 'food', lat: 25.0845, lng: 98.6512, duration: 75, customTime: '', transitModeToNext: 'taxi', notes: '土鸡炖野生菌与当地应季山野菜', xhsUrl: '' },
+              { id: 'd10-3', name: '返程休整', type: 'hotel', lat: 25.0086, lng: 98.4581, duration: 60, customTime: '', transitModeToNext: 'walk', notes: '徒步后早点回客栈休息泡脚放松', xhsUrl: '' },
+            ],
+          },
+          {
+            id: 'day-11', label: 'Day 11', date: '2/18', city: '腾冲', theme: '2/18 腾冲 · 热海地热与温泉疗愈', startTime: '09:30',
+            items: [
+              { id: 'd11-1', name: '腾冲热海风景区(大滚锅)', type: 'spot', lat: 24.9482, lng: 98.4368, duration: 150, customTime: '09:30', transitModeToNext: 'walk', notes: '观赏沸腾的大滚锅，体验地热蒸汽', xhsUrl: '' },
+              { id: 'd11-2', name: '热海浴谷/美女池温泉', type: 'spot', lat: 24.9498, lng: 98.4384, duration: 150, customTime: '', transitModeToNext: 'walk', notes: '天然硫磺温泉，记得自备泳衣与补水', xhsUrl: '' },
+              { id: 'd11-3', name: '温泉烤蛋/土锅子', type: 'food', lat: 24.9505, lng: 98.4392, duration: 75, customTime: '', transitModeToNext: 'taxi', notes: '大滚锅蒸汽蒸熟的温泉蛋与腾冲土锅子', xhsUrl: '' },
+            ],
+          },
+          {
+            id: 'day-12', label: 'Day 12', date: '2/19', city: '腾冲', theme: '2/19 腾冲 · 火山地质与北海湿地', startTime: '09:30',
+            items: [
+              { id: 'd12-1', name: '火山地热国家地质公园', type: 'spot', lat: 25.2179, lng: 98.4978, duration: 150, customTime: '09:30', transitModeToNext: 'taxi', notes: '攀登大空山/小空山俯瞰完整火山口', xhsUrl: '' },
+              { id: 'd12-2', name: '北海湿地', type: 'spot', lat: 25.1204, lng: 98.5515, duration: 120, customTime: '', transitModeToNext: 'taxi', notes: '冬季候鸟栖息与漂浮草甸景观', xhsUrl: '' },
+              { id: 'd12-3', name: '腾冲稀豆粉', type: 'food', lat: 25.0195, lng: 98.4846, duration: 60, customTime: '', transitModeToNext: 'walk', notes: '配油条或烤饵块吃，顺滑香浓', xhsUrl: '' },
+            ],
+          },
+          {
+            id: 'day-13', label: 'Day 13', date: '2/20', city: '成都', theme: '2/20 腾冲→成都 · 重返慢时光', startTime: '10:30',
+            items: [
+              { id: 'd13-1', name: '腾冲飞回成都', type: 'transport', lat: 24.9381, lng: 98.4828, duration: 150, customTime: '10:30', transitModeToNext: 'taxi', notes: '驼峰机场飞回成都天府/双流机场', xhsUrl: '' },
+              { id: 'd13-2', name: '东郊记忆拍照', type: 'spot', lat: 30.6683, lng: 104.1223, duration: 120, customTime: '', transitModeToNext: 'taxi', notes: '工业风红砖厂房文创园，打卡“成都”墙', xhsUrl: '' },
+              { id: 'd13-3', name: '成都特色川菜', type: 'food', lat: 30.6612, lng: 104.0954, duration: 90, customTime: '', transitModeToNext: 'walk', notes: '推荐宫保鸡丁、水煮牛肉、甜皮鸭', xhsUrl: '' },
+            ],
+          },
+          {
+            id: 'day-14', label: 'Day 14', date: '2/21', city: '乐山', theme: '2/21 成都→乐山 · 大佛与美食收官', startTime: '08:30',
+            items: [
+              { id: 'd14-1', name: '成都高铁至乐山', type: 'transport', lat: 30.6295, lng: 104.1415, duration: 60, customTime: '08:30', transitModeToNext: 'taxi', notes: '约45-50分钟直达乐山站', xhsUrl: '' },
+              { id: 'd14-2', name: '乐山大佛', type: 'spot', lat: 29.5450, lng: 103.7736, duration: 180, customTime: '', transitModeToNext: 'taxi', notes: '建议北门进，可走九曲栈道下至佛脚或乘船看全景', xhsUrl: '' },
+              { id: 'd14-3', name: '跷脚牛肉/钵钵鸡', type: 'food', lat: 29.5632, lng: 103.7601, duration: 75, customTime: '', transitModeToNext: 'walk', notes: '乐山美食精华！鲜香嫩滑的牛肉配红油藤椒钵钵鸡', xhsUrl: '' },
+              { id: 'd14-4', name: '张公桥美食街', type: 'food', lat: 29.5668, lng: 103.7615, duration: 90, customTime: '', transitModeToNext: 'walk', notes: '卡饼、蛋烘糕、甜皮鸭、豆腐脑一站式吃遍', xhsUrl: '' },
+            ],
+          },
+        ],
+        flights: [
+          { id: 'fl-1', direction: '2/11 高铁', code: '成都东 → 重庆北/沙坪坝', route: '约 1.5 小时（可按实际车次修改）', time: '2027-02-11 上午', bookingRef: '' },
+          { id: 'fl-2', direction: '2/15 航班', code: '重庆江北 CKG → 腾冲驼峰 TCZ', route: '飞行约 2 小时', time: '2027-02-15 上午', bookingRef: '' },
+          { id: 'fl-3', direction: '2/20 航班', code: '腾冲驼峰 TCZ → 成都 CTU/TFU', route: '飞行约 2 小时', time: '2027-02-20 上午', bookingRef: '' },
+          { id: 'fl-4', direction: '2/21 高铁', code: '成都东/南 → 乐山', route: '约 45-50 分钟', time: '2027-02-21 上午', bookingRef: '' },
+        ],
+        hotels: [
+          { id: 'ht-1', name: '成都 · 春熙路/太古里酒店', address: '锦江区春熙路商圈', checkIn: '2/8', checkOut: '2/11', confirmNo: '', lat: 30.6563, lng: 104.0811 },
+          { id: 'ht-2', name: '重庆 · 解放碑/洪崖洞酒店', address: '渝中区解放碑商圈', checkIn: '2/11', checkOut: '2/15', confirmNo: '', lat: 29.5572, lng: 106.5771 },
+          { id: 'ht-3', name: '腾冲 · 和顺古镇客栈', address: '腾冲市和顺古镇内', checkIn: '2/15', checkOut: '2/20', confirmNo: '', lat: 25.0086, lng: 98.4581 },
+        ],
+      };
+    }
+
+    // ===========================
+    // 4. 状态管理与健壮初始化
+    // ===========================
+    let appData = loadData();
+    let map = null;
+    let currentTileLayer = null;
+    let routeLayerGroup = null;
+    let hotelLayerGroup = null;
+    let draggedItemId = null;
+    let draggedFromDayId = null;
+    let isMapPickMode = false;
+    let selectedModalType = 'spot';
+    let searchDebounceTimer = null;
+    let mapSearchDebounceTimer = null;
+    let tempSearchMarker = null;
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.days) && parsed.days.length > 0) {
+            if (!parsed.activeDayId || !parsed.days.some((d) => d.id === parsed.activeDayId)) {
+              parsed.activeDayId = parsed.days[0].id;
+            }
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('localStorage 读取失败，使用默认14天行程', e);
+      }
+      const def = getDefaultData();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(def)); } catch (_) {}
+      return def;
+    }
+
+    function saveData(notify = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+        if (notify) showToast('已自动保存更改');
+      } catch (e) {
+        console.error('保存失败', e);
+      }
+    }
+
+    function getActiveDay() {
+      return appData.days.find((d) => d.id === appData.activeDayId) || appData.days[0];
+    }
+
+    function getAmapKey() {
+      try { return (localStorage.getItem(AMAP_KEY_STORAGE) || '').trim(); } catch (_) { return ''; }
+    }
+
+    function updateAmapStatusUI() {
+      const hasKey = !!getAmapKey();
+      const dot = document.getElementById('amapStatusDot');
+      const hint = document.getElementById('searchSourceHint');
+      if (dot) {
+        dot.className = hasKey ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-amber-400';
+        dot.title = hasKey ? '已启用高德官方 Web 服务 API 搜索' : '未填Key（使用内置中文库+兜底搜索）';
+      }
+      if (hint) {
+        hint.textContent = hasKey
+          ? '已直连高德 Web 服务 API，支持全国中文 POI 搜索。'
+          : '未填 Key：优先匹配内置川渝滇中文库 + 地理编码兜底（可在右上角填入高德 Key）。';
+      }
+    }
+
+    // ===========================
+    // 5. 距离、时间轴与链接提取工具
+    // ===========================
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function estimateTransitMinutes(distKm, mode) {
+      const cfg = TRANSIT_MODES[mode] || TRANSIT_MODES.walk;
+      const roadDist = distKm * 1.25;
+      const mins = Math.round((roadDist / cfg.speedKmh) * 60);
+      return Math.max(mode === 'walk' ? 4 : 8, mins);
+    }
+
+    function timeToMinutes(str) {
+      const [h, m] = (str || '09:30').split(':').map(Number);
+      return (isNaN(h) ? 9 : h) * 60 + (isNaN(m) ? 30 : m);
+    }
+
+    function minutesToTime(total) {
+      const norm = ((total % 1440) + 1440) % 1440;
+      return `${String(Math.floor(norm / 60)).padStart(2, '0')}:${String(norm % 60).padStart(2, '0')}`;
+    }
+
+    function formatDurationLabel(mins) {
+      if (mins < 60) return `${mins}分钟`;
+      const h = Math.floor(mins / 60);
+      const r = mins % 60;
+      return r === 0 ? `${h}小时` : `${h}小时${r}分`;
+    }
+
+    function extractHttpUrl(input) {
+      if (!input) return '';
+      const trimmed = String(input).trim();
+      const match = trimmed.match(/https?:\/\/[^\s，。！；"'<>]+/i);
+      return match ? match[0] : '';
+    }
+
+    function inferSmartPlaceMeta(name, address = '') {
+      const q = (name || '').trim().toLowerCase();
+      const hit = BUILTIN_CHINA_POI_DB.find((p) => p.name.toLowerCase().includes(q) || q.includes(p.name.toLowerCase().slice(0, 3)));
+      if (hit) return { type: hit.type, duration: hit.duration, notes: hit.notes };
+
+      const text = `${name} ${address}`.toLowerCase();
+      if (/火锅|串串|烧烤|冒菜|小吃|餐厅|美食|面|粉|茶馆|咖啡|酒馆|菜|牛肉|钵钵鸡/.test(text)) {
+        return { type: 'food', duration: 90, notes: '美食打卡点：建议提前查看营业时间与排队情况。' };
+      }
+      if (/酒店|客栈|民宿|宾馆|度假村/.test(text)) {
+        return { type: 'hotel', duration: 45, notes: '住宿点：核对入住凭证与前台电话。' };
+      }
+      if (/机场|火车站|高铁站|东站|南站|北站|客运站|码头/.test(text)) {
+        return { type: 'transport', duration: 90, notes: '交通枢纽：预留安检、检票时间。' };
+      }
+      if (/商场|步行街|文创|书店|市集|购物/.test(text)) {
+        return { type: 'shop', duration: 90, notes: '适合慢逛打卡与选购伴手礼。' };
+      }
+      return { type: 'spot', duration: 90, notes: '推荐游玩 1.5 小时，可结合当天路线调整顺序。' };
+    }
+
+    // ===========================
+    // 6. 地图初始化（默认高德矢量 + 可切换高德卫星）
+    // ===========================
+    function initMap() {
+      if (map) return;
+      map = L.map('map', { zoomControl: false }).setView([30.6563, 104.0811], 13);
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+      switchMapLayer('amap_vec');
+      routeLayerGroup = L.layerGroup().addTo(map);
+      hotelLayerGroup = L.layerGroup().addTo(map);
+
+      map.on('click', (e) => {
+        if (!isMapPickMode) return;
+        const { lat, lng } = e.latlng;
+        toggleMapPickMode(false);
+        openItemModal(null, { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) });
+      });
+    }
+
+    function switchMapLayer(layerKey) {
+      if (!map) return;
+      if (currentTileLayer) map.removeLayer(currentTileLayer);
+
+      if (layerKey === 'amap_sat') {
+        currentTileLayer = L.tileLayer('https://webst01.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
+          maxZoom: 18,
+          attribution: '© 高德地图',
+        });
+      } else {
+        currentTileLayer = L.tileLayer('https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+          maxZoom: 18,
+          attribution: '© 高德地图',
+        });
+      }
+      currentTileLayer.addTo(map);
+    }
+
+    function fitMapBounds() {
+      if (!map) return;
+      const day = getActiveDay();
+      if (!day || day.items.length === 0) return;
+      const coords = day.items.map((i) => [Number(i.lat), Number(i.lng)]).filter(([a, b]) => !isNaN(a) && !isNaN(b));
+      if (coords.length === 0) return;
+      if (coords.length === 1) {
+        map.flyTo(coords[0], 14, { duration: 0.6 });
+      } else {
+        map.fitBounds(L.latLngBounds(coords), { padding: [70, 70], maxZoom: 15 });
+      }
+    }
+
+    function focusMapOnItem(lat, lng) {
+      if (!map) return;
+      if (window.innerWidth < 1024) switchMobileTab('map');
+      setTimeout(() => map.flyTo([lat, lng], 15, { duration: 0.7 }), window.innerWidth < 1024 ? 150 : 0);
+    }
+
+    // ===========================
+    // 7. 渲染核心：天数标签 / 时间轴 / 地图标记与路线
+    // ===========================
+    function renderAll() {
+      document.getElementById('tripTitleInput').value = appData.tripTitle || '我的旅行行程';
+      updateAmapStatusUI();
+      renderDayTabs();
+      renderItineraryList();
+      renderMapMarkersAndRoute();
+      lucide.createIcons();
+    }
+
+    function renderDayTabs() {
+      const container = document.getElementById('dayTabsContainer');
+      container.innerHTML = appData.days.map((d) => {
+        const active = d.id === appData.activeDayId;
+        return `
+          <button
+            onclick="selectDay('${d.id}')"
+            ondragover="handleDayDragOver(event)"
+            ondragleave="handleDayDragLeave(event)"
+            ondrop="handleDropOnDay(event, '${d.id}')"
+            class="px-3 py-1.5 rounded-2xl text-xs font-semibold whitespace-nowrap border transition shrink-0 flex items-center gap-1.5 ${
+              active
+                ? 'bg-nordic-accent text-white border-nordic-accent shadow-sm'
+                : 'bg-slate-50 text-slate-600 border-nordic-line hover:bg-slate-100'
+            }"
+          >
+            <span>${escapeHtml(d.label)}</span>
+            ${d.date ? `<span class="opacity-80 font-normal">${escapeHtml(d.date)}</span>` : ''}
+            ${d.city ? `<span class="px-1.5 py-0.5 rounded-lg text-[10px] ${active ? 'bg-white/20 text-white' : 'bg-white text-slate-500'}">${escapeHtml(d.city)}</span>` : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderItineraryList() {
+      const day = getActiveDay();
+      document.getElementById('currentDayBadge').textContent = day.label;
+      document.getElementById('dayThemeInput').value = day.theme || '';
+
+      const listEl = document.getElementById('itineraryList');
+      if (!day.items || day.items.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-3xl border border-dashed border-slate-300 p-10 text-center text-slate-400">
+            <p class="text-sm font-medium">这一天还没有安排行程</p>
+            <p class="text-xs mt-1">点击下方按钮搜索中文地点，或在地图上直接点选添加</p>
+          </div>
+        `;
+        document.getElementById('statPlayTime').textContent = '0h';
+        document.getElementById('statTransitTime').textContent = '0m';
+        document.getElementById('statDistance').textContent = '0 km';
+        return;
+      }
+
+      let cursorMins = timeToMinutes(day.startTime || '09:30');
+      let totalPlayMins = 0;
+      let totalTransitMins = 0;
+      let totalDistKm = 0;
+      let html = '';
+
+      day.items.forEach((item, idx) => {
+        const cfg = TYPE_CONFIG[item.type] || TYPE_CONFIG.spot;
+        if (item.customTime) cursorMins = timeToMinutes(item.customTime);
+        const startLabel = minutesToTime(cursorMins);
+        const dur = Number(item.duration) || 60;
+        const endLabel = minutesToTime(cursorMins + dur);
+        totalPlayMins += dur;
+        cursorMins += dur;
+
+        const isFood = item.type === 'food';
+        const xhsHref = extractHttpUrl(item.xhsUrl);
+        const encodedName = encodeURIComponent(item.name);
+        const amapNavUrl = `https://uri.amap.com/marker?position=${item.lng},${item.lat}&name=${encodedName}&coordinate=gaode&callnative=1`;
+        const appleNavUrl = `https://maps.apple.com/?ll=${item.lat},${item.lng}&q=${encodedName}`;
+        const googleNavUrl = `https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`;
+
+        html += `
+          <div
+            draggable="true"
+            ondragstart="handleDragStart(event, '${item.id}', '${day.id}')"
+            ondragend="handleDragEnd(event)"
+            ondragover="handleCardDragOver(event)"
+            ondragleave="handleCardDragLeave(event)"
+            ondrop="handleDropOnCard(event, '${item.id}')"
+            class="bg-white rounded-3xl border border-nordic-line border-l-4 ${cfg.cardAccent} shadow-soft hover:shadow-cardHover transition p-4 cursor-grab active:cursor-grabbing ${isFood ? 'ring-1 ring-orange-200/80' : ''}"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-0 flex-1" onclick="focusMapOnItem(${item.lat}, ${item.lng})">
+                <!-- 序号 + 图标 -->
+                <div class="flex flex-col items-center shrink-0">
+                  <div class="w-9 h-9 rounded-2xl flex items-center justify-center text-white text-sm font-bold shadow-sm relative" style="background:${cfg.color}">
+                    <span>${cfg.emoji}</span>
+                    <span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center border border-white">${idx + 1}</span>
+                  </div>
+                  <span class="text-[10px] font-semibold text-slate-400 mt-1">${startLabel}</span>
+                </div>
+
+                <!-- 信息主体 -->
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center flex-wrap gap-1.5">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${cfg.badgeBg} ${cfg.badgeText} border ${cfg.border}">
+                      ${isFood ? '🍴 美食' : cfg.label}
+                    </span>
+                    <span class="text-[11px] text-slate-400 font-medium">${startLabel} - ${endLabel} · 约 ${formatDurationLabel(dur)}</span>
+                  </div>
+                  <h4 class="font-bold text-sm sm:text-base text-nordic-ink mt-1 leading-snug hover:text-nordic-accent transition cursor-pointer">
+                    ${escapeHtml(item.name)}
+                  </h4>
+                  ${item.notes ? `<p class="text-xs text-slate-500 mt-1 leading-relaxed">${escapeHtml(item.notes)}</p>` : ''}
+                </div>
+              </div>
+
+              <!-- 操作按钮 -->
+              <div class="flex flex-col sm:flex-row items-center gap-1 shrink-0">
+                <button onclick="moveItem('${item.id}', -1)" title="上移" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30" ${idx === 0 ? 'disabled' : ''}>
+                  <i data-lucide="chevron-up" class="w-4 h-4"></i>
+                </button>
+                <button onclick="moveItem('${item.id}', 1)" title="下移" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30" ${idx === day.items.length - 1 ? 'disabled' : ''}>
+                  <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                </button>
+                <button onclick="openItemModal('${item.id}')" title="编辑" class="p-1.5 rounded-lg text-slate-400 hover:text-nordic-accent hover:bg-teal-50">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button onclick="deleteItem('${item.id}')" title="删除" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- 底部快捷条：小红书攻略 + 高德/苹果/谷歌一键导航 -->
+            <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                ${xhsHref ? `
+                  <a href="${escapeHtml(xhsHref)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-bold shadow-sm transition">
+                    <span>📕</span> 小红书攻略
+                    <i data-lucide="external-link" class="w-3 h-3"></i>
+                  </a>
+                ` : `
+                  <button onclick="openItemModal('${item.id}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition">
+                    <span>📕</span> 添加小红书攻略
+                  </button>
+                `}
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] text-slate-400">导航:</span>
+                <a href="${amapNavUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-semibold transition">高德</a>
+                <a href="${appleNavUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition">苹果</a>
+                <a href="${googleNavUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold transition">谷歌</a>
+              </div>
+            </div>
+          </div>
+        `;
+
+        // 相邻两点距离与交通连接器
+        if (idx < day.items.length - 1) {
+          const nextItem = day.items[idx + 1];
+          const dist = haversineKm(item.lat, item.lng, nextItem.lat, nextItem.lng);
+          const mode = item.transitModeToNext || (dist > 2.2 ? 'taxi' : 'walk');
+          const mins = estimateTransitMinutes(dist, mode);
+          totalDistKm += dist;
+          totalTransitMins += mins;
+          cursorMins += mins;
+
+          html += `
+            <div class="flex items-center gap-2 pl-7 py-2">
+              <div class="w-0.5 h-6 bg-slate-300 border-l border-dashed border-slate-400"></div>
+              <div class="flex flex-wrap items-center gap-2 bg-white/80 border border-nordic-line rounded-2xl px-3 py-1.5 text-[11px] text-slate-600 shadow-sm">
+                <span class="font-semibold text-slate-700">${dist.toFixed(1)} km</span>
+                <span class="text-slate-300">|</span>
+                <select onchange="changeTransitMode('${item.id}', this.value)" class="bg-transparent font-semibold text-nordic-accent outline-none cursor-pointer">
+                  ${Object.entries(TRANSIT_MODES).map(([k, v]) => `<option value="${k}" ${k === mode ? 'selected' : ''}>${v.label}</option>`).join('')}
+                </select>
+                <span class="text-slate-400">约 ${mins} 分钟</span>
+              </div>
+            </div>
+          `;
+        }
+      });
+
+      listEl.innerHTML = html;
+      document.getElementById('statPlayTime').textContent = formatDurationLabel(totalPlayMins);
+      document.getElementById('statTransitTime').textContent = totalTransitMins >= 60 ? formatDurationLabel(totalTransitMins) : `${totalTransitMins}m`;
+      document.getElementById('statDistance').textContent = `${totalDistKm.toFixed(1)} km`;
+    }
+
+    function renderMapMarkersAndRoute() {
+      if (!map || !routeLayerGroup || !hotelLayerGroup) return;
+      routeLayerGroup.clearLayers();
+      hotelLayerGroup.clearLayers();
+
+      const day = getActiveDay();
+      const coords = [];
+
+      (day.items || []).forEach((item, idx) => {
+        const lat = Number(item.lat);
+        const lng = Number(item.lng);
+        if (isNaN(lat) || isNaN(lng)) return;
+        coords.push([lat, lng]);
+
+        const cfg = TYPE_CONFIG[item.type] || TYPE_CONFIG.spot;
+        const xhsHref = extractHttpUrl(item.xhsUrl);
+        const icon = L.divIcon({
+          className: '',
+          html: `
+            <div class="custom-marker relative" style="width:34px;height:34px;background:${cfg.color};font-size:15px;">
+              <span>${cfg.emoji}</span>
+              <span class="marker-badge">${idx + 1}</span>
+            </div>
+          `,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+          popupAnchor: [0, -16],
+        });
+
+        L.marker([lat, lng], { icon })
+          .bindPopup(`
+            <div class="min-w-[200px]">
+              <div class="text-[11px] font-bold ${cfg.badgeText}">${cfg.emoji} 第 ${idx + 1} 站 · ${cfg.label}（约 ${formatDurationLabel(item.duration || 60)}）</div>
+              <div class="font-bold text-sm text-slate-800 mt-0.5">${escapeHtml(item.name)}</div>
+              ${item.notes ? `<div class="text-[11px] text-slate-500 mt-1">${escapeHtml(item.notes)}</div>` : ''}
+              ${xhsHref ? `<a href="${escapeHtml(xhsHref)}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500 text-white text-[11px] font-bold">📕 打开小红书攻略</a>` : ''}
+            </div>
+          `)
+          .addTo(routeLayerGroup);
+      });
+
+      if (coords.length >= 2) {
+        L.polyline(coords, { color: '#2B6C74', weight: 3.5, opacity: 0.85, dashArray: '8, 8' }).addTo(routeLayerGroup);
+      }
+
+      // 同步标记住宿汇总中的酒店
+      (appData.hotels || []).forEach((h) => {
+        if (h.lat && h.lng) {
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="custom-marker" style="width:28px;height:28px;background:#7C3AED;font-size:13px;">🏨</div>`,
+            iconSize: [28, 28],
+            iconAnchor: [14, 14],
+          });
+          L.marker([h.lat, h.lng], { icon })
+            .bindPopup(`<div class="text-xs"><strong>${escapeHtml(h.name)}</strong><div class="text-slate-500 mt-0.5">${escapeHtml(h.checkIn)} - ${escapeHtml(h.checkOut)}</div></div>`)
+            .addTo(hotelLayerGroup);
+        }
+      });
+    }
+
+    // ===========================
+    // 8. 优先高德中文搜索（弹窗 + 地图浮动搜索栏）
+    // ===========================
+    const placeSearchInput = document.getElementById('placeSearchInput');
+    const searchDropdown = document.getElementById('searchDropdown');
+    const searchSpinner = document.getElementById('searchSpinner');
+    const mapSearchInput = document.getElementById('mapSearchInput');
+    const mapSearchDropdown = document.getElementById('mapSearchDropdown');
+    const mapSearchSpinner = document.getElementById('mapSearchSpinner');
+
+    placeSearchInput.addEventListener('input', () => {
+      const q = placeSearchInput.value.trim();
+      clearTimeout(searchDebounceTimer);
+      if (q.length < 1) { searchDropdown.classList.add('hidden'); return; }
+      searchDebounceTimer = setTimeout(() => fetchPlaceSuggestions(q, 'modal'), 260);
+    });
+
+    mapSearchInput.addEventListener('input', () => {
+      const q = mapSearchInput.value.trim();
+      clearTimeout(mapSearchDebounceTimer);
+      if (q.length < 1) { mapSearchDropdown.classList.add('hidden'); return; }
+      mapSearchDebounceTimer = setTimeout(() => fetchPlaceSuggestions(q, 'map'), 260);
+    });
+
+    async function fetchPlaceSuggestions(query, target = 'modal') {
+      const isMap = target === 'map';
+      const spinner = isMap ? mapSearchSpinner : searchSpinner;
+      const dropdown = isMap ? mapSearchDropdown : searchDropdown;
+      spinner.classList.remove('hidden');
+
+      try {
+        const amapKey = getAmapKey();
+        const results = [];
+        const seen = new Set();
+
+        const pushUnique = (item) => {
+          const key = `${item.name}-${item.lat.toFixed(3)}-${item.lng.toFixed(3)}`;
+          if (!seen.has(key)) { seen.add(key); results.push(item); }
+        };
+
+        // 1) 若已填写高德 Key，优先调用高德官方 REST API
+        if (amapKey) {
+          const res = await fetch(`https://restapi.amap.com/v3/place/text?key=${encodeURIComponent(amapKey)}&keywords=${encodeURIComponent(query)}&offset=8&output=json`);
+          const data = await res.json();
+          if (data && Array.isArray(data.pois)) {
+            data.pois.forEach((p) => {
+              if (!p.location) return;
+              const [lng, lat] = p.location.split(',').map(Number);
+              if (isNaN(lat) || isNaN(lng)) return;
+              const meta = inferSmartPlaceMeta(p.name, `${p.cityname || ''}${p.type || ''}`);
+              pushUnique({
+                name: p.name,
+                address: `${p.cityname || ''}${p.adname || ''}${p.address || ''}`,
+                lat, lng,
+                type: meta.type,
+                duration: meta.duration,
+                notes: meta.notes,
+                source: '高德官方',
+              });
+            });
+          }
+        }
+
+        // 2) 实时匹配内置川渝滇热门中文库
+        const qLower = query.toLowerCase();
+        BUILTIN_CHINA_POI_DB.filter((p) =>
+          p.name.toLowerCase().includes(qLower) ||
+          p.city.includes(query) ||
+          p.address.toLowerCase().includes(qLower)
+        ).slice(0, 8).forEach((p) => {
+          pushUnique({ ...p, source: '精选中文库' });
+        });
+
+        // 3) 若结果偏少，追加 Nominatim 中文地理编码兜底
+        if (results.length < 4) {
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&accept-language=zh-CN&limit=5&countrycodes=cn&q=${encodeURIComponent(query)}`);
+            const data = await res.json();
+            if (Array.isArray(data)) {
+              data.forEach((d) => {
+                const name = (d.display_name || '').split(',')[0] || query;
+                const lat = Number(d.lat);
+                const lng = Number(d.lon);
+                if (isNaN(lat) || isNaN(lng)) return;
+                const meta = inferSmartPlaceMeta(name, d.display_name);
+                pushUnique({
+                  name,
+                  address: d.display_name || '中国',
+                  lat, lng,
+                  type: meta.type,
+                  duration: meta.duration,
+                  notes: meta.notes,
+                  source: '地理编码',
+                });
+              });
+            }
+          } catch (_) {}
+        }
+
+        if (results.length === 0) {
+          dropdown.innerHTML = `<div class="px-4 py-3 text-xs text-slate-400">未找到「${escapeHtml(query)}」，可在右上角填入高德 Key 或使用地图点选添加</div>`;
+        } else {
+          const handler = isMap ? 'selectMapSearchResult' : 'selectSearchResult';
+          dropdown.innerHTML = results.map((r) => {
+            const cfg = TYPE_CONFIG[r.type] || TYPE_CONFIG.spot;
+            const payload = JSON.stringify(r).replace(/'/g, '&apos;');
+            return `
+              <button type="button" onclick='${handler}(${payload})' class="w-full text-left px-4 py-2.5 hover:bg-teal-50/70 transition flex items-start gap-2.5">
+                <span class="text-sm shrink-0 mt-0.5">${cfg.emoji}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs sm:text-sm font-semibold text-slate-800 truncate">${escapeHtml(r.name)}</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0">${escapeHtml(r.source || '')}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-500 truncate">${escapeHtml(r.address)}</div>
+                </div>
+              </button>
+            `;
+          }).join('');
+        }
+        dropdown.classList.remove('hidden');
+        lucide.createIcons();
+      } catch (err) {
+        dropdown.innerHTML = `<div class="px-4 py-3 text-xs text-rose-500">搜索失败，请检查网络或使用内置地点库</div>`;
+        dropdown.classList.remove('hidden');
+      } finally {
+        spinner.classList.add('hidden');
+      }
+    }
+
+    function selectSearchResult(place) {
+      const smart = place.type ? place : inferSmartPlaceMeta(place.name, place.address);
+      document.getElementById('itemName').value = place.name;
+      document.getElementById('itemLat').value = Number(place.lat).toFixed(5);
+      document.getElementById('itemLng').value = Number(place.lng).toFixed(5);
+      selectItemType(smart.type || 'spot');
+
+      const durSelect = document.getElementById('itemDuration');
+      const targetDur = Number(smart.duration) || 90;
+      const opt = Array.from(durSelect.options).find((o) => Number(o.value) === targetDur);
+      durSelect.value = opt ? String(targetDur) : '90';
+      document.getElementById('itemNotes').value = smart.notes || '';
+
+      placeSearchInput.value = place.name;
+      searchDropdown.classList.add('hidden');
+      showToast(`已联动「${place.name}」：${TYPE_CONFIG[smart.type || 'spot'].label} · ${formatDurationLabel(targetDur)}`);
+    }
+
+    function selectMapSearchResult(place) {
+      mapSearchDropdown.classList.add('hidden');
+      mapSearchInput.value = place.name;
+      if (!map) return;
+
+      if (tempSearchMarker) map.removeLayer(tempSearchMarker);
+      const smart = place.type ? place : inferSmartPlaceMeta(place.name, place.address);
+      const cfg = TYPE_CONFIG[smart.type || 'spot'] || TYPE_CONFIG.spot;
+      const encoded = encodeURIComponent(JSON.stringify({ ...place, ...smart }));
+
+      tempSearchMarker = L.marker([place.lat, place.lng])
+        .addTo(map)
+        .bindPopup(`
+          <div class="min-w-[215px]">
+            <div class="text-[11px] font-bold ${cfg.badgeText}">${cfg.emoji} ${cfg.label} · 约 ${formatDurationLabel(smart.duration || 90)}</div>
+            <div class="font-bold text-sm text-slate-800 mt-0.5">${escapeHtml(place.name)}</div>
+            <div class="text-[11px] text-slate-500 mt-1">${escapeHtml(smart.notes || place.address || '')}</div>
+            <button type="button" onclick='addSearchedPlaceToActiveDay("${encoded}")' class="mt-2.5 w-full py-1.5 px-3 rounded-xl bg-nordic-accent text-white text-xs font-semibold hover:bg-[#22585f] transition">
+              + 添加到当天行程
+            </button>
+          </div>
+        `)
+        .openPopup();
+
+      map.flyTo([place.lat, place.lng], 15, { duration: 0.7 });
+    }
+
+    function addSearchedPlaceToActiveDay(encoded) {
+      try {
+        const place = JSON.parse(decodeURIComponent(encoded));
+        const day = getActiveDay();
+        day.items.push({
+          id: 'item-' + Date.now(),
+          name: place.name,
+          type: place.type || 'spot',
+          lat: Number(place.lat),
+          lng: Number(place.lng),
+          duration: Number(place.duration) || 90,
+          customTime: '',
+          transitModeToNext: 'walk',
+          notes: place.notes || '',
+          xhsUrl: '',
+        });
+        if (tempSearchMarker && map) { map.removeLayer(tempSearchMarker); tempSearchMarker = null; }
+        saveData(true);
+        renderAll();
+        fitMapBounds();
+        showToast(`已将「${place.name}」加入 ${day.label}`);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // ===========================
+    // 9. 拖拽排序 & 跨天移动
+    // ===========================
+    function handleDragStart(e, itemId, fromDayId) {
+      draggedItemId = itemId;
+      draggedFromDayId = fromDayId;
+      e.currentTarget.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    }
+    function handleDragEnd(e) {
+      e.currentTarget.classList.remove('dragging');
+      document.querySelectorAll('.drag-over-card').forEach((el) => el.classList.remove('drag-over-card'));
+      document.querySelectorAll('.drag-over-day').forEach((el) => el.classList.remove('drag-over-day'));
+    }
+    function handleCardDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over-card'); }
+    function handleCardDragLeave(e) { e.currentTarget.classList.remove('drag-over-card'); }
+    function handleDropOnCard(e, targetItemId) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over-card');
+      if (!draggedItemId || draggedItemId === targetItemId) return;
+      const day = getActiveDay();
+      const fromIdx = day.items.findIndex((i) => i.id === draggedItemId);
+      const toIdx = day.items.findIndex((i) => i.id === targetItemId);
+      if (fromIdx === -1 || toIdx === -1) return;
+      const [moved] = day.items.splice(fromIdx, 1);
+      day.items.splice(toIdx, 0, moved);
+      saveData(true);
+      renderAll();
+    }
+    function handleDayDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over-day'); }
+    function handleDayDragLeave(e) { e.currentTarget.classList.remove('drag-over-day'); }
+    function handleDropOnDay(e, targetDayId) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over-day');
+      if (!draggedItemId || !draggedFromDayId || draggedFromDayId === targetDayId) return;
+      const fromDay = appData.days.find((d) => d.id === draggedFromDayId);
+      const targetDay = appData.days.find((d) => d.id === targetDayId);
+      if (!fromDay || !targetDay) return;
+      const idx = fromDay.items.findIndex((i) => i.id === draggedItemId);
+      if (idx === -1) return;
+      const [moved] = fromDay.items.splice(idx, 1);
+      targetDay.items.push(moved);
+      appData.activeDayId = targetDayId;
+      saveData(false);
+      renderAll();
+      fitMapBounds();
+      showToast(`已将「${moved.name}」移动至 ${targetDay.label}`);
+    }
+
+    // ===========================
+    // 10. 天数与日程增删改
+    // ===========================
+    function selectDay(dayId) {
+      appData.activeDayId = dayId;
+      saveData(false);
+      renderAll();
+      fitMapBounds();
+    }
+    function addNewDay() {
+      const nextNum = appData.days.length + 1;
+      const newDay = { id: 'day-' + Date.now(), label: `Day ${nextNum}`, date: '', city: '', theme: '自由探索日', startTime: '09:30', items: [] };
+      appData.days.push(newDay);
+      appData.activeDayId = newDay.id;
+      saveData(true);
+      renderAll();
+    }
+    function deleteCurrentDay() {
+      if (appData.days.length <= 1) { showToast('至少需要保留一天行程'); return; }
+      const idx = appData.days.findIndex((d) => d.id === appData.activeDayId);
+      appData.days.splice(idx, 1);
+      appData.days.forEach((d, i) => (d.label = `Day ${i + 1}`));
+      appData.activeDayId = appData.days[Math.max(0, idx - 1)].id;
+      saveData(true);
+      renderAll();
+      fitMapBounds();
+    }
+    function moveItem(itemId, direction) {
+      const day = getActiveDay();
+      const idx = day.items.findIndex((i) => i.id === itemId);
+      const t = idx + direction;
+      if (idx === -1 || t < 0 || t >= day.items.length) return;
+      const [m] = day.items.splice(idx, 1);
+      day.items.splice(t, 0, m);
+      saveData(false);
+      renderAll();
+    }
+    function changeTransitMode(itemId, newMode) {
+      const item = getActiveDay().items.find((i) => i.id === itemId);
+      if (item) { item.transitModeToNext = newMode; saveData(false); renderAll(); }
+    }
+    function deleteItem(itemId) {
+      const day = getActiveDay();
+      day.items = day.items.filter((i) => i.id !== itemId);
+      saveData(true);
+      renderAll();
+    }
+
+    // ===========================
+    // 11. 弹窗控制
+    // ===========================
+    function selectItemType(type) {
+      selectedModalType = TYPE_CONFIG[type] ? type : 'spot';
+      document.querySelectorAll('.type-btn').forEach((btn) => {
+        const t = btn.dataset.type;
+        btn.className = t === selectedModalType
+          ? `type-btn flex flex-col items-center gap-1 p-2.5 rounded-2xl border-2 text-xs font-bold transition ${TYPE_CONFIG[t].badgeBg} ${TYPE_CONFIG[t].badgeText} ${TYPE_CONFIG[t].border}`
+          : `type-btn flex flex-col items-center gap-1 p-2.5 rounded-2xl border-2 border-transparent bg-slate-50 text-slate-600 text-xs font-medium hover:bg-slate-100 transition`;
+      });
+    }
+
+    function openItemModal(editId = null, presetCoords = null) {
+      placeSearchInput.value = '';
+      searchDropdown.classList.add('hidden');
+      document.getElementById('editItemId').value = editId || '';
+      const day = getActiveDay();
+      const fallbackLat = day.items[0] ? day.items[0].lat : 30.6563;
+      const fallbackLng = day.items[0] ? day.items[0].lng : 104.0811;
+
+      if (editId) {
+        const item = day.items.find((i) => i.id === editId);
+        if (!item) return;
+        document.getElementById('itemModalTitle').textContent = '编辑日程卡片';
+        document.getElementById('itemName').value = item.name;
+        document.getElementById('itemDuration').value = item.duration || 90;
+        document.getElementById('itemCustomTime').value = item.customTime || '';
+        document.getElementById('itemLat').value = item.lat;
+        document.getElementById('itemLng').value = item.lng;
+        document.getElementById('itemXhsUrl').value = item.xhsUrl || '';
+        document.getElementById('itemNotes').value = item.notes || '';
+        selectItemType(item.type || 'spot');
+      } else {
+        document.getElementById('itemModalTitle').textContent = '添加日程卡片';
+        document.getElementById('itemName').value = '';
+        document.getElementById('itemDuration').value = 90;
+        document.getElementById('itemCustomTime').value = '';
+        document.getElementById('itemLat').value = presetCoords ? presetCoords.lat : fallbackLat;
+        document.getElementById('itemLng').value = presetCoords ? presetCoords.lng : fallbackLng;
+        document.getElementById('itemXhsUrl').value = '';
+        document.getElementById('itemNotes').value = '';
+        selectItemType('spot');
+      }
+      document.getElementById('itemModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeItemModal() { document.getElementById('itemModal').classList.add('hidden'); }
+
+    document.getElementById('itemForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('editItemId').value;
+      const day = getActiveDay();
+      const rawXhs = document.getElementById('itemXhsUrl').value.trim();
+      const payload = {
+        name: document.getElementById('itemName').value.trim(),
+        type: selectedModalType,
+        duration: Number(document.getElementById('itemDuration').value) || 90,
+        customTime: document.getElementById('itemCustomTime').value,
+        lat: Number(document.getElementById('itemLat').value),
+        lng: Number(document.getElementById('itemLng').value),
+        xhsUrl: extractHttpUrl(rawXhs),
+        notes: document.getElementById('itemNotes').value.trim(),
+      };
+      if (editId) {
+        const ex = day.items.find((i) => i.id === editId);
+        if (ex) Object.assign(ex, payload);
+      } else {
+        day.items.push({ id: 'item-' + Date.now(), transitModeToNext: 'walk', ...payload });
+      }
+      closeItemModal();
+      saveData(true);
+      renderAll();
+      fitMapBounds();
+    });
+
+    // 高德 API Key 弹窗
+    function openAmapKeyModal() {
+      document.getElementById('amapKeyInput').value = getAmapKey();
+      document.getElementById('amapKeyModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeAmapKeyModal() { document.getElementById('amapKeyModal').classList.add('hidden'); }
+    function saveAmapKey() {
+      const k = document.getElementById('amapKeyInput').value.trim();
+      try { localStorage.setItem(AMAP_KEY_STORAGE, k); } catch (_) {}
+      updateAmapStatusUI();
+      closeAmapKeyModal();
+      showToast(k ? '已保存高德 Key，中文搜索将优先直连高德' : '已切换为内置中文库 + 兜底搜索');
+    }
+    function clearAmapKey() {
+      try { localStorage.removeItem(AMAP_KEY_STORAGE); } catch (_) {}
+      document.getElementById('amapKeyInput').value = '';
+      updateAmapStatusUI();
+      closeAmapKeyModal();
+      showToast('已清除高德 Key');
+    }
+
+    // 住宿与大交通弹窗
+    function openLogisticsModal() {
+      renderLogisticsLists();
+      document.getElementById('logisticsModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeLogisticsModal() {
+      document.getElementById('logisticsModal').classList.add('hidden');
+      saveData(false);
+      renderMapMarkersAndRoute();
+    }
+    function renderLogisticsLists() {
+      document.getElementById('flightsList').innerHTML = (appData.flights || []).map((f, i) => `
+        <div class="p-3.5 rounded-2xl border border-nordic-line bg-slate-50/70 space-y-2 relative">
+          <button onclick="removeFlight(${i})" class="absolute top-3 right-3 text-slate-400 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pr-6">
+            <input value="${escapeHtml(f.direction)}" onchange="updateFlight(${i}, 'direction', this.value)" placeholder="日期/类型" class="px-2.5 py-1.5 rounded-lg border border-nordic-line bg-white text-xs font-bold text-sky-700" />
+            <input value="${escapeHtml(f.code)}" onchange="updateFlight(${i}, 'code', this.value)" placeholder="航班号 / 车次" class="px-2.5 py-1.5 rounded-lg border border-nordic-line bg-white text-xs font-semibold" />
+          </div>
+          <input value="${escapeHtml(f.route)}" onchange="updateFlight(${i}, 'route', this.value)" placeholder="出发 → 到达" class="w-full px-2.5 py-1.5 rounded-lg border border-nordic-line bg-white text-xs" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input value="${escapeHtml(f.time)}" onchange="updateFlight(${i}, 'time', this.value)" placeholder="时间" class="px-2.5 py-1.5 rounded-lg border border-nordic-line bg-white text-xs text-slate-600" />
+            <input value="${escapeHtml(f.bookingRef)}" onchange="updateFlight(${i}, 'bookingRef', this.value)" placeholder="预订号 / 确认码" class="px-2.5 py-1.5 rounded-lg border border-nordic-line bg-white text-xs font-mono" />
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('hotelsList').innerHTML = (appData.hotels || []).map((h, i) => `
+        <div class="p-3.5 rounded-2xl border border-violet-200 bg-violet-50/40 space-y-2 relative">
+          <button onclick="removeHotel(${i})" class="absolute top-3 right-3 text-slate-400 hover:text-rose-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+          <input value="${escapeHtml(h.name)}" onchange="updateHotel(${i}, 'name', this.value)" placeholder="酒店名称" class="w-full pr-6 px-2.5 py-1.5 rounded-lg border border-nordic-line bg-white text-sm font-bold text-slate-800" />
+          <input value="${escapeHtml(h.address)}" onchange="updateHotel(${i}, 'address', this.value)" placeholder="酒店地址" class="w-full px-2.5 py-1.5 rounded-lg border border-nordic-line bg-white text-xs text-slate-600" />
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <input value="${escapeHtml(h.checkIn)}" onchange="updateHotel(${i}, 'checkIn', this.value)" placeholder="入住" class="px-2.5 py-1.5 rounded-lg border border-nordic-line bg-white text-xs" />
+            <input value="${escapeHtml(h.checkOut)}" onchange="updateHotel(${i}, 'checkOut', this.value)" placeholder="退房" class="px-2.5 py-1.5 rounded-lg border border-nordic-line bg-white text-xs" />
+            <input value="${escapeHtml(h.confirmNo)}" onchange="updateHotel(${i}, 'confirmNo', this.value)" placeholder="确认号" class="px-2.5 py-1.5 rounded-lg border border-nordic-line bg-white text-xs font-mono" />
+          </div>
+        </div>
+      `).join('');
+    }
+    function updateFlight(i, k, v) { appData.flights[i][k] = v; saveData(false); }
+    function removeFlight(i) { appData.flights.splice(i, 1); saveData(false); renderLogisticsLists(); lucide.createIcons(); }
+    function addFlightEntry() { appData.flights.push({ id: 'fl-' + Date.now(), direction: '新班次', code: '', route: '', time: '', bookingRef: '' }); renderLogisticsLists(); lucide.createIcons(); }
+    function updateHotel(i, k, v) { appData.hotels[i][k] = v; saveData(false); }
+    function removeHotel(i) { appData.hotels.splice(i, 1); saveData(false); renderLogisticsLists(); lucide.createIcons(); }
+    function addHotelEntry() { appData.hotels.push({ id: 'ht-' + Date.now(), name: '新预订酒店', address: '', checkIn: '', checkOut: '', confirmNo: '', lat: 30.6563, lng: 104.0811 }); renderLogisticsLists(); lucide.createIcons(); }
+
+    // ===========================
+    // 12. 交互辅助函数
+    // ===========================
+    function toggleMapPickMode(force) {
+      isMapPickMode = typeof force === 'boolean' ? force : !isMapPickMode;
+      const banner = document.getElementById('mapPickBanner');
+      const btn = document.getElementById('mapPickBtn');
+      const mapEl = document.getElementById('map');
+      if (isMapPickMode) {
+        if (window.innerWidth < 1024) switchMobileTab('map');
+        banner.classList.remove('hidden');
+        btn.classList.add('ring-2', 'ring-nordic-accent', 'text-nordic-accent');
+        mapEl.style.cursor = 'crosshair';
+      } else {
+        banner.classList.add('hidden');
+        btn.classList.remove('ring-2', 'ring-nordic-accent', 'text-nordic-accent');
+        mapEl.style.cursor = '';
+      }
+    }
+
+    function switchMobileTab(tab) {
+      const left = document.getElementById('leftPanel');
+      const right = document.getElementById('rightPanel');
+      const btnList = document.getElementById('mobileTabList');
+      const btnMap = document.getElementById('mobileTabMap');
+      if (tab === 'list') {
+        left.classList.remove('hidden'); right.classList.add('hidden');
+        btnList.className = 'flex-1 py-2 rounded-xl text-xs font-semibold bg-nordic-accent text-white shadow-sm transition';
+        btnMap.className = 'flex-1 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 transition';
+      } else {
+        left.classList.add('hidden'); right.classList.remove('hidden'); right.classList.add('flex');
+        btnMap.className = 'flex-1 py-2 rounded-xl text-xs font-semibold bg-nordic-accent text-white shadow-sm transition';
+        btnList.className = 'flex-1 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 transition';
+        setTimeout(() => { if (map) { map.invalidateSize(); fitMapBounds(); } }, 120);
+      }
+    }
+
+    function resetDemoData() {
+      appData = getDefaultData();
+      saveData(false);
+      renderAll();
+      fitMapBounds();
+      showToast('已恢复 14 天川渝滇默认行程');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.remove('hidden');
+      lucide.createIcons();
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    document.getElementById('tripTitleInput').addEventListener('change', (e) => {
+      appData.tripTitle = e.target.value.trim() || '我的旅行行程';
+      saveData(true);
+    });
+    document.getElementById('dayThemeInput').addEventListener('change', (e) => {
+      getActiveDay().theme = e.target.value.trim();
+      saveData(true);
+    });
+
+    // 点击空白处收起搜索下拉菜单
+    document.addEventListener('click', (e) => {
+      if (!placeSearchInput.contains(e.target) && !searchDropdown.contains(e.target)) {
+        searchDropdown.classList.add('hidden');
+      }
+      if (!mapSearchInput.contains(e.target) && !mapSearchDropdown.contains(e.target)) {
+        mapSearchDropdown.classList.add('hidden');
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initMap();
+      renderAll();
+      fitMapBounds();
+    });
+
+    // ===========================
+    // 13. AI 智能行程助手（Gemini API 多模态视觉识别与结构化提取）
+    // ===========================
+    let aiImageBase64 = '';
+    let aiImageMimeType = 'image/png';
+    let aiExtractedItems = [];
+
+    function openAiDrawer() {
+      const drawer = document.getElementById('aiDrawer');
+      const backdrop = document.getElementById('aiDrawerBackdrop');
+      populateAiTargetDays();
+      backdrop.classList.remove('hidden');
+      drawer.classList.remove('translate-x-full');
+      lucide.createIcons();
+    }
+
+    function closeAiDrawer() {
+      document.getElementById('aiDrawer').classList.add('translate-x-full');
+      document.getElementById('aiDrawerBackdrop').classList.add('hidden');
+    }
+
+    function setAiQuickPrompt(text) {
+      document.getElementById('aiPromptInput').value = text;
+    }
+
+    function handleAiDragOver(e) {
+      e.preventDefault();
+      document.getElementById('aiDropZone').classList.add('border-nordic-accent', 'bg-teal-50/50');
+    }
+    function handleAiDragLeave() {
+      document.getElementById('aiDropZone').classList.remove('border-nordic-accent', 'bg-teal-50/50');
+    }
+    function handleAiDrop(e) {
+      e.preventDefault();
+      handleAiDragLeave();
+      const file = e.dataTransfer?.files?.[0];
+      if (file && file.type.startsWith('image/')) loadAiImageFile(file);
+    }
+    function handleAiFileSelect(e) {
+      const file = e.target.files?.[0];
+      if (file) loadAiImageFile(file);
+    }
+    function loadAiImageFile(file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = ev.target.result || '';
+        const commaIdx = dataUrl.indexOf(',');
+        if (commaIdx === -1) return;
+        aiImageMimeType = file.type || 'image/png';
+        aiImageBase64 = dataUrl.slice(commaIdx + 1);
+        document.getElementById('aiImagePreview').src = dataUrl;
+        document.getElementById('aiDropPlaceholder').classList.add('hidden');
+        document.getElementById('aiImagePreviewWrap').classList.remove('hidden');
+        showToast('已加载截图，点击开始识别即可提取');
+      };
+      reader.readAsDataURL(file);
+    }
+    function clearAiImage(e) {
+      if (e) e.stopPropagation();
+      aiImageBase64 = '';
+      document.getElementById('aiImageInput').value = '';
+      document.getElementById('aiImagePreview').src = '';
+      document.getElementById('aiDropPlaceholder').classList.remove('hidden');
+      document.getElementById('aiImagePreviewWrap').classList.add('hidden');
+    }
+
+    // 支持直接 Ctrl+V / Cmd+V 粘贴截图到 AI 助手
+    document.addEventListener('paste', (e) => {
+      const drawer = document.getElementById('aiDrawer');
+      if (drawer.classList.contains('translate-x-full')) return;
+      const items = e.clipboardData?.items || [];
+      for (const it of items) {
+        if (it.type && it.type.startsWith('image/')) {
+          const file = it.getAsFile();
+          if (file) { loadAiImageFile(file); break; }
+        }
+      }
+    });
+
+    function normalizeAiType(rawType) {
+      const t = String(rawType || '').toLowerCase();
+      if (t.includes('food') || t.includes('餐') || t.includes('美食')) return 'food';
+      if (t.includes('hotel') || t.includes('住') || t.includes('酒店')) return 'hotel';
+      if (t.includes('transport') || t.includes('交通') || t.includes('机场') || t.includes('高铁')) return 'transport';
+      if (t.includes('shop') || t.includes('购') || t.includes('文创')) return 'shop';
+      return 'spot';
+    }
+
+    async function callGeminiWithRetry(payload, maxRetries = 3) {
+      const apiKey = '';
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      let delay = 1000;
+      for (let attempt = 0; attempt < maxRetries; attempt++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return await response.json();
+        } catch (err) {
+          if (attempt === maxRetries - 1) throw err;
+          await new Promise((r) => setTimeout(r, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    async function runAiExtraction() {
+      const promptText = document.getElementById('aiPromptInput').value.trim();
+      if (!aiImageBase64 && !promptText) {
+        showToast('请先上传小红书截图，或输入调整指令');
+        return;
+      }
+
+      const btn = document.getElementById('aiAnalyzeBtn');
+      const loading = document.getElementById('aiLoadingBox');
+      const errorBox = document.getElementById('aiErrorBox');
+      const resultPanel = document.getElementById('aiResultPanel');
+
+      btn.disabled = true;
+      loading.classList.remove('hidden');
+      errorBox.classList.add('hidden');
+      resultPanel.classList.add('hidden');
+
+      try {
+        const activeDay = getActiveDay();
+        const dayContext = {
+          day: activeDay.label,
+          city: activeDay.city || '',
+          theme: activeDay.theme || '',
+          existingItems: (activeDay.items || []).map((i) => ({ name: i.name, type: i.type, duration: i.duration })),
+        };
+
+        const systemInstruction = '你是专业中国川渝滇（成都、重庆、腾冲、乐山）旅行规划助手。请根据用户上传的截图（如小红书攻略、路线图、美食合集）和文字指令，结合当前行程上下文，提取出结构化的地点列表。严格区分类型：attraction（景点）、food（美食）、transport（交通）、hotel（住宿）、shopping（购物）。请提供合理准确的经纬度坐标（lat, lng）、推荐游玩时长（分钟，如 60/90/120/150）、交通建议与实用备注/Tips。';
+
+        const parts = [
+          {
+            text: `用户指令：${promptText || '提取图中的全部景点和美食并按合理顺序排列'}\n当前选中行程上下文：${JSON.stringify(dayContext)}`,
+          },
+        ];
+        if (aiImageBase64) {
+          parts.push({ inlineData: { mimeType: aiImageMimeType, data: aiImageBase64 } });
+        }
+
+        const payload = {
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                summary: { type: 'STRING' },
+                items: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      name: { type: 'STRING' },
+                      type: { type: 'STRING' },
+                      duration: { type: 'NUMBER' },
+                      lat: { type: 'NUMBER' },
+                      lng: { type: 'NUMBER' },
+                      transitModeToNext: { type: 'STRING' },
+                      notes: { type: 'STRING' },
+                    },
+                    required: ['name', 'type', 'duration', 'lat', 'lng'],
+                  },
+                },
+              },
+              required: ['summary', 'items'],
+            },
+          },
+        };
+
+        const result = await callGeminiWithRetry(payload);
+        const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error('AI 未返回有效内容');
+
+        const parsed = JSON.parse(text);
+        aiExtractedItems = (parsed.items || []).map((item) => ({
+          name: item.name || '未命名地点',
+          type: normalizeAiType(item.type),
+          duration: Number(item.duration) || 90,
+          lat: Number(item.lat) || (activeDay.items[0]?.lat ?? 30.6563),
+          lng: Number(item.lng) || (activeDay.items[0]?.lng ?? 104.0811),
+          transitModeToNext: ['walk', 'metro', 'taxi', 'drive'].includes(item.transitModeToNext) ? item.transitModeToNext : 'taxi',
+          notes: item.notes || '',
+        }));
+
+        document.getElementById('aiSummaryText').textContent = parsed.summary || `已为你提取 ${aiExtractedItems.length} 个地点，确认后即可一键应用。`;
+        renderAiExtractedPreview();
+        populateAiTargetDays();
+        resultPanel.classList.remove('hidden');
+        lucide.createIcons();
+      } catch (err) {
+        errorBox.textContent = `识别失败：${err.message || '网络异常，请稍后重试'}`;
+        errorBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        loading.classList.add('hidden');
+      }
+    }
+
+    function renderAiExtractedPreview() {
+      document.getElementById('aiResultCount').textContent = aiExtractedItems.length;
+      const listEl = document.getElementById('aiExtractedList');
+      listEl.innerHTML = aiExtractedItems.map((item, idx) => {
+        const cfg = TYPE_CONFIG[item.type] || TYPE_CONFIG.spot;
+        return `
+          <div class="p-3 rounded-2xl bg-white border border-nordic-line shadow-xs flex items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${cfg.badgeBg} ${cfg.badgeText} border ${cfg.border}">${cfg.emoji} ${cfg.label}</span>
+                <span class="text-[11px] text-slate-400">约 ${formatDurationLabel(item.duration)}</span>
+              </div>
+              <div class="font-bold text-xs sm:text-sm text-slate-800 mt-1">${escapeHtml(item.name)}</div>
+              ${item.notes ? `<div class="text-[11px] text-slate-500 mt-0.5 leading-snug">${escapeHtml(item.notes)}</div>` : ''}
+            </div>
+            <button type="button" onclick="removeAiPreviewItem(${idx})" title="移除此项" class="p-1 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 shrink-0">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function removeAiPreviewItem(idx) {
+      aiExtractedItems.splice(idx, 1);
+      renderAiExtractedPreview();
+      lucide.createIcons();
+    }
+
+    function clearAiResults() {
+      aiExtractedItems = [];
+      document.getElementById('aiResultPanel').classList.add('hidden');
+    }
+
+    function populateAiTargetDays() {
+      const sel = document.getElementById('aiTargetDaySelect');
+      if (!sel) return;
+      sel.innerHTML = appData.days.map((d) =>
+        `<option value="${d.id}" ${d.id === appData.activeDayId ? 'selected' : ''}>${escapeHtml(d.label)} ${d.date ? '(' + escapeHtml(d.date) + ')' : ''} ${escapeHtml(d.city || '')}</option>`
+      ).join('');
+      renderAiReplaceItemOptions();
+    }
+
+    function renderAiReplaceItemOptions() {
+      const targetDayId = document.getElementById('aiTargetDaySelect')?.value || appData.activeDayId;
+      const day = appData.days.find((d) => d.id === targetDayId) || getActiveDay();
+      const sel = document.getElementById('aiReplaceItemSelect');
+      if (!sel) return;
+      sel.innerHTML = (day.items || []).map((item, idx) =>
+        `<option value="${item.id}">${idx + 1}. ${escapeHtml(item.name)}</option>`
+      ).join('');
+    }
+
+    function toggleAiReplaceItemSelect() {
+      const mode = document.getElementById('aiApplyModeSelect').value;
+      document.getElementById('aiReplaceItemWrap').classList.toggle('hidden', mode !== 'replace_item');
+    }
+
+    function applyAiItemsToTrip() {
+      if (!aiExtractedItems.length) { showToast('没有可应用的提取结果'); return; }
+      const targetDayId = document.getElementById('aiTargetDaySelect').value;
+      const mode = document.getElementById('aiApplyModeSelect').value;
+      const targetDay = appData.days.find((d) => d.id === targetDayId) || getActiveDay();
+
+      const newCards = aiExtractedItems.map((item, idx) => ({
+        id: `ai-${Date.now()}-${idx}`,
+        name: item.name,
+        type: item.type,
+        lat: item.lat,
+        lng: item.lng,
+        duration: item.duration,
+        customTime: '',
+        transitModeToNext: item.transitModeToNext || 'taxi',
+        notes: item.notes,
+        xhsUrl: '',
+      }));
+
+      if (mode === 'replace_day') {
+        targetDay.items = newCards;
+      } else if (mode === 'replace_item') {
+        const replaceId = document.getElementById('aiReplaceItemSelect').value;
+        const idx = targetDay.items.findIndex((i) => i.id === replaceId);
+        if (idx !== -1) {
+          targetDay.items.splice(idx, 1, ...newCards);
+        } else {
+          targetDay.items.push(...newCards);
+        }
+      } else {
+        targetDay.items.push(...newCards);
+      }
+
+      appData.activeDayId = targetDay.id;
+      saveData(false);
+      renderAll();
+      fitMapBounds();
+      closeAiDrawer();
+      showToast(`已将 ${newCards.length} 个地点应用到 ${targetDay.label}`);
+    }
+  </script>
+</body>
+</html>
